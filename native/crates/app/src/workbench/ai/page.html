@@ -68,12 +68,13 @@
 			}
 			select:focus, input:focus, textarea:focus { border-color: var(--focus); }
 			/* header */
-			header { display: flex; align-items: center; gap: 6px; padding: 10px 12px 8px; }
+			/* Auxiliary / AI panel header: 35px tall, 1px bottom border (style guide §5.6). */
+			header { display: flex; align-items: center; gap: 6px; min-height: 35px; padding: 0 12px; border-bottom: 1px solid var(--line); }
 			header .brand { display: flex; align-items: center; gap: 7px; margin-right: auto; min-width: 0; }
 			header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 			header .name { font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 			header .badge { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
-			.toolbar { display: flex; align-items: center; gap: 6px; padding: 0 12px 10px; }
+			.toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px 10px; }
 			.toolbar select { flex: 1; min-width: 0; padding: 5px 8px; }
 			.toolbar .icon-btn { padding: 5px 8px; color: var(--muted); }
 			/* settings panel */
@@ -89,22 +90,31 @@
 			label.check input { accent-color: var(--accent); }
 			.actions { display: flex; gap: 6px; }
 			/* messages */
-			#messages { flex: 1; overflow-y: auto; padding: 4px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
+			/* Message stream: px 14px, py 12px, 14px between messages (style guide §5.6). */
+			#messages { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 14px; }
 			.message { display: flex; flex-direction: column; gap: 3px; animation: fade 140ms ease; }
 			@keyframes fade { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 			.message .who { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
-			.message .body { white-space: pre-wrap; word-break: break-word; border-radius: 8px; padding: 7px 9px; background: var(--card); }
+			/* Assistant prose sits on the panel itself; a user prompt is a bordered card on `#252526`. */
+			.message .body { white-space: pre-wrap; word-break: break-word; }
+			.message.user .body,
+			.message.error .body { border-radius: 8px; padding: 8px 12px; }
 			.message.user { align-items: flex-end; }
-			.message.user .body { background: var(--accent); color: var(--accent-fg); }
+			.message.user .body { background: var(--input); border: 1px solid var(--line); }
 			.message.error .body { background: rgba(220, 70, 70, 0.14); border: 1px solid rgba(220, 70, 70, 0.35); }
-			.message .body code { font-family: Consolas, "Courier New", monospace; background: var(--code); border-radius: 4px; padding: 1px 4px; }
-			.message .body pre { margin: 6px 0 2px; padding: 8px; border-radius: 6px; background: var(--code); overflow-x: auto; }
+			/* Inline code pill and embedded code card (style guide §5.6). */
+			.message .body code { font-family: Consolas, "Courier New", monospace; background: var(--code); border-radius: 4px; padding: 1px 5px; }
+			.message .body pre { margin: 6px 0 2px; padding: 10px; font-size: 12.5px; line-height: 1.45; border: 1px solid var(--line); border-radius: 6px; background: var(--code); overflow-x: auto; }
 			.message .body pre code { background: none; padding: 0; }
 			.empty { margin: auto; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; }
 			.empty .big { font-size: 13px; color: var(--fg); font-weight: 600; }
 			/* composer */
-			footer { border-top: 1px solid var(--line); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
-			#prompt { resize: none; min-height: 60px; max-height: 160px; padding: 8px 9px; }
+			/* Pinned composer box: m 10px, rounded 10px, 1px border that turns into the focus color (style guide §5.6). */
+			footer { margin: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--input-border); border-radius: 10px; background: var(--input); }
+			footer:focus-within { border-color: var(--focus); }
+			#prompt { resize: none; min-height: 40px; max-height: 160px; padding: 0; border: none; background: transparent; }
+			#prompt:focus { border: none; }
+			footer .row .primary { min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px; }
 			footer .row { display: flex; align-items: center; gap: 6px; }
 			footer .row .grow { flex: 1; }
 			#status { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -472,8 +472,13 @@ impl Workbench {
     /// frostedGlass.contribution.ts `update`: `workbench.modernUIFrostedGlass` on, transparency not reduced
     /// (`workbench.reduceTransparency` on, or the macOS setting frostedGlass.css's `prefers-reduced-transparency`
     /// reads whatever the setting says) and no high contrast theme.
+    ///
+    /// Off unless the setting is on: the style guide defines every floating surface as an opaque charcoal
+    /// (`#252526` / `#1F1F1F`) with a border and a shadow (`.docs/antigravity-ui-style-guide.md` §5.7), so the glass
+    /// let the editor show through and made menu labels and hovers hard to read. Setting
+    /// `workbench.modernUIFrostedGlass` back to `true` restores the port's default.
     pub(super) fn frosted_glass_enabled(&self) -> bool {
-        self.setting("workbench.modernUIFrostedGlass") != false
+        self.setting("workbench.modernUIFrostedGlass") == true
             && self.setting("workbench.reduceTransparency") != "on"
             && !system_reduces_transparency()
             && !self.theme.kind.is_high_contrast()

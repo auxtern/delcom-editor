@@ -311,7 +311,6 @@ impl Workbench {
         let below = anchor.y + ANCHOR_HEIGHT;
         let top = if below + size.1 <= window_size.height { below } else if anchor.y - size.1 >= 0. { anchor.y - size.1 } else { (window_size.height - size.1).max(0.) };
         let left = if anchor.x + size.0 <= window_size.width { anchor.x } else { (anchor.x + 1. - size.0).max(0.) };
-        let high_contrast = self.theme.kind.is_high_contrast();
         let mut rows = Vec::new();
         for row in 0..shown.list.visible.len() {
             rows.push(self.action_widget_row(shown, row, cx));
@@ -356,11 +355,10 @@ impl Workbench {
             .text_size(px(FONT_SIZE))
             .text_color(self.foreground_or("menu.foreground"))
             .occlude()
-            .when(high_contrast, |widget| widget.bg(self.color("menu.background")))
-            .when(!high_contrast, |widget| {
-                // --vscode-shadow-lg blurs 12px; GPUI's blur_radius is the sigma, half the CSS blur.
-                widget.child(self.frosted_glass("menu.background", RADIUS)).shadow(vec![BoxShadow { color: rgba(0x00000024).into(), offset: point(px(0.), px(0.)), blur_radius: px(6.), spread_radius: px(0.), inset: false }])
-            })
+            // The menubar's overflow dropdown is opaque like every other menu (style guide §5.7): the frosted glass
+            // let the editor behind it show through, which made the menu titles hard to read.
+            .bg(self.color("menu.background"))
+            .shadow(vec![BoxShadow { color: rgba(0x00000073).into(), offset: point(px(0.), px(4.)), blur_radius: px(8.), spread_radius: px(0.), inset: false }])
             .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
             .child(list)
             .children(bar);

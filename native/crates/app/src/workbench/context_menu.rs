@@ -518,7 +518,8 @@ impl Workbench {
             .when(high_contrast, |panel| panel.bg(self.color("menu.background")))
             .when(!high_contrast, |panel| {
                 // --vscode-shadow-lg: a shadow for depth over the opaque fill.
-                panel.bg(self.color("menu.background")).shadow(vec![BoxShadow { color: rgba(0x00000024).into(), offset: point(px(0.), px(0.)), blur_radius: px(16.), spread_radius: px(0.), inset: false }])
+                // Style guide §5.7: `shadow: 0 4px 16px rgba(0,0,0,0.45)` (GPUI's blur_radius is the sigma, half the CSS blur).
+                panel.bg(self.color("menu.background")).shadow(vec![BoxShadow { color: rgba(0x00000073).into(), offset: point(px(0.), px(4.)), blur_radius: px(8.), spread_radius: px(0.), inset: false }])
             })
             .on_modifiers_changed(cx.listener(|workbench, event: &ModifiersChangedEvent, _, cx| {
                 if let Some(menu) = workbench.context_menu.as_mut() {
