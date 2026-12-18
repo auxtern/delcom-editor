@@ -129,16 +129,20 @@ impl Native {
         const WM_CLEAR: u32 = 0x0303;
         const WM_UNDO: u32 = 0x0304;
         const EM_SETSEL: u32 = 0x00B1;
+        // WebView2's browser runs in a child window of our host window (`Chrome_RenderWidgetHostHWND`, inside
+        // `Chrome_WidgetWin_0`): the clipboard messages go to that window, which is the one Chromium dispatches its
+        // focused field's edit commands from. The host window itself ignores them.
+        let target = render_widget_window(self.host.hwnd).unwrap_or(self.host.hwnd);
         // SAFETY: the child window belongs to this live host; Chromium answers these in its own focused field.
         unsafe {
             match command {
-                "copy" => drop(SendMessageW(self.host.hwnd, WM_COPY, None, None)),
-                "cut" => drop(SendMessageW(self.host.hwnd, WM_CUT, None, None)),
-                "paste" => drop(SendMessageW(self.host.hwnd, WM_PASTE, None, None)),
-                "selectAll" => drop(SendMessageW(self.host.hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)))),
-                "undo" => drop(SendMessageW(self.host.hwnd, WM_UNDO, None, None)),
-                "redo" => drop(SendMessageW(self.host.hwnd, WM_UNDO, None, None)),
-                "delete" => drop(SendMessageW(self.host.hwnd, WM_CLEAR, None, None)),
+                "copy" => drop(SendMessageW(target, WM_COPY, None, None)),
+                "cut" => drop(SendMessageW(target, WM_CUT, None, None)),
+                "paste" => drop(SendMessageW(target, WM_PASTE, None, None)),
+                "selectAll" => drop(SendMessageW(target, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)))),
+                "undo" => drop(SendMessageW(target, WM_UNDO, None, None)),
+                "redo" => drop(SendMessageW(target, WM_UNDO, None, None)),
+                "delete" => drop(SendMessageW(target, WM_CLEAR, None, None)),
                 _ => {}
             }
         }
@@ -519,4 +523,16 @@ fn gpui_hwnd(window: &Window) -> HWND {
     let handle = HasWindowHandle::window_handle(window).expect("an open window has a handle");
     let RawWindowHandle::Win32(handle) = handle.as_raw() else { unreachable!("GPUI on Windows has Win32 handles") };
     HWND(handle.hwnd.get() as *mut std::ffi::c_void)
+}
+
+/// WebView2's render widget window under `host`: Chromium receives its edit commands (`WM_COPY`, `WM_PASTE`) on it.
+fn render_widget_window(host: HWND) -> Option<HWND> {
+    use windows::Win32::UI::WindowsAndMessaging::FindWindowExW;
+    let child_of = |parent: HWND, class: PCWSTR| -> Option<HWND> {
+        // SAFETY: plain window queries on the caller's live windows; the returned handles are not owned here.
+        unsafe { FindWindowExW(Some(parent), None, class, PCWSTR::null()).ok().filter(|hwnd| !hwnd.is_invalid()) }
+    };
+    let widget = child_of(host, w!("Chrome_WidgetWin_0"))?;
+    let widget = child_of(widget, w!("Chrome_WidgetWin_1"))?;
+    child_of(widget, w!("Chrome_RenderWidgetHostHWND"))
 }
