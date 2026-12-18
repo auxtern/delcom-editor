@@ -364,7 +364,9 @@ impl Workbench {
             panel.covered = !panel.has_element() && (covered || modal.as_ref().is_some_and(|modal| !panel.covers(modal)));
             match (&panel.webview, shown) {
                 (Some(webview), true) if panel.covered => webview.hide(),
-                (Some(webview), true) if gpui_focused => webview.release_keyboard(),
+                // A page that just took the keyboard (its `did-focus` blurred GPUI) keeps it: returning it to the
+                // GPUI window would drop the click that focused a field and need a second click.
+                (Some(webview), true) if gpui_focused && !panel.focused => webview.release_keyboard(),
                 (Some(webview), false) if panel.retain_context_when_hidden => webview.hide(),
                 (Some(_), false) => panel.webview = None,
                 _ => {}
