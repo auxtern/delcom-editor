@@ -42,6 +42,12 @@ struct Pane {
 }
 
 impl Workbench {
+    /// Marks a view as served by the workbench (no extension host provider needed): `update_webview_views` resolves
+    /// its pane itself, with the page returned by `ai_view_html`.
+    pub(super) fn register_builtin_webview_view(&mut self, view_id: &str) {
+        self.webview_views.providers.entry(view_id.to_owned()).or_insert((Value::Null, true));
+    }
+
     pub(crate) fn handle_webview_views_request(&mut self, method: &str, args: &[Value], window: &mut Window, cx: &mut Context<Self>) -> Outcome {
         let arg = |index: usize| args.get(index).cloned().unwrap_or(Value::Null);
         let text = |value: Value| value.as_str().map(str::to_owned);
@@ -116,6 +122,18 @@ impl Workbench {
 
     /// webviewViewPane.ts `activate`, then mainThreadWebviewViews.ts `resolve`.
     fn resolve_webview_view(&mut self, id: &str, name: String, cx: &mut Context<Self>) {
+        // Delcom AI's chat: the workbench serves the page itself (no extension host provider).
+        if id == super::ai::VIEW_ID {
+            if self.webview_panels.panels.iter().any(|panel| panel.handle == super::ai::HANDLE) {
+                return;
+            }
+            let pane = self.webview_views.panes.get_mut(id).expect("the pane of the chat view");
+            pane.handle = Some(super::ai::HANDLE.to_owned());
+            let mut panel = WebviewPanel::new(super::ai::HANDLE.into(), WEBVIEW_VIEW_SCHEME.into(), PathBuf::from(id), id, name, &Value::Null, json!({}), true, None);
+            panel.html = self.ai_view_html();
+            self.webview_panels.panels.push(panel);
+            return;
+        }
         drop(self.host.activate_by_event(&format!("onView:{id}")));
         let Some((extension, retain)) = self.webview_views.providers.get(id).cloned() else { return };
         self.webview_views.next_handle += 1;

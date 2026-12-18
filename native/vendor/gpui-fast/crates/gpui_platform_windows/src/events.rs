@@ -176,6 +176,41 @@ impl WindowsWindowInner {
             WM_GPUI_GPU_DEVICE_LOST => self.handle_gpui_events(handle, msg, wparam, lparam),
             _ => None,
         };
+        // WORKAROUND (Intel Arc, Windows 11): the VSync frame schedule stalls after the first frames, so input is
+        // handled but the window is never drawn again — menus open and typed text arrives with nothing on screen.
+        // A paint right after every input message (RDW_UPDATENOW sends WM_PAINT now instead of at the next message
+        // loop pass, which is what made typing in the terminal feel seconds late) keeps the window in step with the
+        // app; the schedule still draws when it can, so this only adds the frames it misses.
+        if matches!(
+            msg,
+            WM_MOUSEMOVE
+                | WM_LBUTTONDOWN
+                | WM_LBUTTONUP
+                | WM_RBUTTONDOWN
+                | WM_RBUTTONUP
+                | WM_MBUTTONDOWN
+                | WM_MBUTTONUP
+                | WM_MOUSEWHEEL
+                | WM_MOUSEHWHEEL
+                | WM_KEYDOWN
+                | WM_SYSKEYDOWN
+                | WM_CHAR
+        ) {
+            unsafe {
+                windows::Win32::Graphics::Gdi::RedrawWindow(
+                    Some(handle),
+                    None,
+                    None,
+                    windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                        | windows::Win32::Graphics::Gdi::RDW_UPDATENOW
+                        | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN,
+                )
+                .as_bool();
+                // This driver's compositor holds a drawn frame back for a long time, which is what made typed text
+                // show up seconds late although the frame was drawn at once: wait for DWM to put it on screen.
+                windows::Win32::Graphics::Dwm::DwmFlush().ok();
+            }
+        }
         if let Some(n) = handled {
             LRESULT(n)
         } else {

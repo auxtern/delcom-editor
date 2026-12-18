@@ -1,6 +1,6 @@
 {
-	"nameShort": "RSCode",
-	"nameLong": "RSCode",
+	"nameShort": "Delcom Editor",
+	"nameLong": "Delcom Editor",
 	"applicationName": "rscode",
 	"dataFolderName": ".rscode",
 	"darwinBundleIdentifier": "com.rokartur.rscode",

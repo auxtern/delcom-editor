@@ -346,7 +346,7 @@ impl Workbench {
 
     /// `OpenViewContainerAction.run` opens a contributed container. Invoking it again with focus in the part
     /// closes the panel or gives focus back to the editor while keeping the secondary side bar open.
-    fn open_view_container(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_view_container(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         let part = self.container_location(id);
         if part != Part::SideBar {
             let focused = match self.focused_part(window, cx) {

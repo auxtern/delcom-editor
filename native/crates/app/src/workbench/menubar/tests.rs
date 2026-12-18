@@ -553,3 +553,39 @@ fn the_custom_open_recent_menu_lists_the_entries(cx: &mut TestAppContext) {
     let recent = vec![entry(0, "/a"), MenuAction::Separator, entry(1, "/b.txt"), MenuAction::Separator, more];
     assert_eq!(file, [MenuAction::Submenu { title: "Open &&Recent".into(), actions: recent, checked: false }]);
 }
+
+/// menubar.ts `updateOverflowAction`: all fit -> `None`, some fit -> `Some(shown)` (`...`), <= 1/4 + 1 fit -> `Some(0)` (hamburger).
+#[test]
+fn menubar_overflow_collapses_to_more_and_hamburger() {
+    let widths = [40.; 8];
+    assert_eq!(menubar_overflow(&widths, 320.), None);
+    assert_eq!(menubar_overflow(&widths, 240.), Some(5));
+    assert_eq!(menubar_overflow(&widths, 210.), Some(4));
+    assert_eq!(menubar_overflow(&widths, 150.), Some(0));
+    assert_eq!(menubar_overflow(&widths, 0.), None);
+}
+
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn custom_menubar_overflow_opens_remaining_menus(cx: &mut TestAppContext) {
+    let (workbench, cx) = workbench(None, cx);
+    let total = cx.update(|window, cx| workbench.read(cx).menubar(window).menus.len());
+    assert!(total >= 6);
+    workbench.update(cx, |workbench, _| {
+        workbench.menubar_focus.container_bounds.set(gpui::Bounds { origin: gpui::point(gpui::px(0.), gpui::px(0.)), size: gpui::size(gpui::px(210.), gpui::px(35.)) });
+    });
+    cx.update(|window, cx| workbench.update(cx, |workbench, cx| workbench.custom_menubar(gpui::rgba(0xffffffff), None, window, cx)));
+    let overflow_index = workbench.read_with(cx, |workbench, _| workbench.menubar_focus.overflow_from.get()).expect("narrow width should overflow");
+    assert!(overflow_index > 0 && overflow_index < total);
+
+    cx.update(|window, cx| workbench.update(cx, |workbench, cx| workbench.menubar_title_mouse_down(overflow_index, window, cx)));
+    let (actions, _, _) = open_menu(&workbench, cx).expect("overflow menu opens");
+    assert_eq!(actions.len(), total - overflow_index);
+    assert!(actions.iter().all(|action| matches!(action, MenuAction::Submenu { .. })));
+
+    workbench.update(cx, |workbench, _| {
+        workbench.menubar_focus.container_bounds.set(gpui::Bounds { origin: gpui::point(gpui::px(0.), gpui::px(0.)), size: gpui::size(gpui::px(80.), gpui::px(35.)) });
+    });
+    cx.update(|window, cx| workbench.update(cx, |workbench, cx| workbench.custom_menubar(gpui::rgba(0xffffffff), None, window, cx)));
+    assert_eq!(workbench.read_with(cx, |workbench, _| workbench.menubar_focus.overflow_from.get()), Some(0));
+}

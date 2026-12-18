@@ -246,6 +246,8 @@ impl Workbench {
         let removed = self.removed_view_containers(&containers);
         self.tree_views.views = contributed_views(extensions);
         self.tree_views.containers = containers;
+        // Delcom AI: the chat's webview view and its container, built in rather than contributed by an extension.
+        self.add_ai_view();
         self.load_raster_icons(cx);
         *self.movable_views_cache.borrow_mut() = None;
         self.dispose_removed_view_commands();

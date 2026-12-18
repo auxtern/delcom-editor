@@ -1,6 +1,12 @@
 <h1 align="center">
-  <img src="port/assets/readme-banner.png" alt="RSCode — Visual Studio Code, rebuilt in Rust" width="100%">
+  <img src="port/assets/readme-banner.png" alt="Delcom Editor — Visual Studio Code, rebuilt in Rust" width="100%">
 </h1>
+
+<p align="center">
+  <b>Delcom Editor</b> is a fork of <b>RSCode</b> (<a href="https://github.com/rokartur/rscode">github.com/rokartur/rscode</a>),
+  the Rust/GPUI port of VS Code. The workbench, editor and services come from RSCode; this fork renames the product,
+  ships its own icon and adds the Delcom AI panel.
+</p>
 
 <p align="center">
   <a href="#download"><b>Download</b></a>
@@ -20,9 +26,9 @@
 
 ## Benchmark
 
-[Compare RSCode with VS Code and Zed in the latest release notes](https://github.com/rokartur/rscode/releases/latest).
+[Compare Delcom Editor with VS Code and Zed in the latest release notes](https://github.com/rokartur/rscode/releases/latest).
 
-![RSCode editing its own Rust source in the Dark Modern theme](port/assets/readme-editor.png)
+![Delcom Editor editing its own Rust source in the Dark Modern theme](port/assets/readme-editor.png)
 
 ## Coverage
 
@@ -92,12 +98,12 @@ Each part counts once, even when several issues describe its gaps.
 </details>
 <!-- coverage:end -->
 
-Left out on purpose: AI features, Microsoft services, telemetry, remote and tunnels, by decision ([port/notes.md](port/notes.md)), and upstream's test infrastructure and the Electron process, IPC and DOM layers the native app replaces.
+Left out on purpose in RSCode: AI features, Microsoft services, telemetry, remote and tunnels, by decision ([port/notes.md](port/notes.md)), and upstream's test infrastructure and the Electron process, IPC and DOM layers the native app replaces. This fork adds its own AI chat (see [This fork](#this-fork)) and keeps the rest of those decisions.
 
 ## Translation
 
 <!-- translation:start -->
-![RSCode checks the language pack at 7162 of 7697 detected UI sites.](port/assets/translation.svg)
+![Delcom Editor checks the language pack at 7162 of 7697 detected UI sites.](port/assets/translation.svg)
 
 A command in the palette and the same command in a menu count separately. Of 5592 distinct English messages, 5379 have at least one lookup. A pack entry can keep the English wording.
 
@@ -132,10 +138,10 @@ Available logs for Claude Code, Codex and Antigravity cover 149,399 model calls 
 
 ## Download
 
-**[Download the latest release](https://github.com/rokartur/rscode/releases/latest)** · [All releases and Insiders](https://github.com/rokartur/rscode/releases)
+This fork has no published builds yet: build it from source (see [Build](#build)), or take an upstream RSCode build — **[Download the latest RSCode release](https://github.com/rokartur/rscode/releases/latest)** · [All RSCode releases and Insiders](https://github.com/rokartur/rscode/releases).
 
 > [!WARNING]
-> Only download RSCode from [GitHub Releases](https://github.com/rokartur/rscode/releases) or [rscode.app](https://rscode.app). Avoid `rscode.dev` and `rscode.org`. Neither domain is affiliated with this project.
+> Upstream builds come only from [RSCode GitHub Releases](https://github.com/rokartur/rscode/releases) or [rscode.app](https://rscode.app). Avoid `rscode.dev` and `rscode.org`; neither domain is affiliated with RSCode or with this fork.
 
 ### Install from the terminal
 
@@ -157,7 +163,7 @@ The installer shows download progress and checks direct downloads against the SH
 
 | System | Installation |
 | --- | --- |
-| macOS | Uses Homebrew when available. Otherwise, verifies the app signature and moves RSCode into Applications. |
+| macOS | Uses Homebrew when available. Otherwise, verifies the app signature and moves Delcom Editor into Applications. |
 | Windows | Checks WinGet for the exact package, then tries Scoop. If neither is available, saves User Setup in Downloads for you to run. |
 | Linux | Uses APT on Debian 13+ and Ubuntu 24.04+, DNF on Fedora and Nix on NixOS. On other distributions, choose AppImage, DEB, RPM, Flatpak, Snap or Nix. |
 
@@ -227,9 +233,24 @@ The Windows release workflow signs the installer and `rscode.exe` in both packag
 
 </details>
 
+## This fork
+
+Delcom Editor is a fork of [RSCode](https://github.com/rokartur/rscode), the Rust/GPUI port of VS Code 1.151.0 by Artur Rok.
+The fork keeps the port's architecture and adds:
+
+- the product name **Delcom Editor** with its own application and window icons (`port/product.json`, `port/AppIcon.png`, `port/AppIcon.ico`);
+- **Delcom AI** (`native/crates/app/src/workbench/ai`): a chat panel in the side bar for any OpenAI-compatible endpoint —
+  base URL, API key and model list per provider, streamed answers, the open file or selection as context, kept in
+  `<user data>/delcom-ai.json`;
+- a **Windows repaint workaround** in the vendored `gpui-fast` platform (`GPUI_FORCE_REPAINT`, on by default): the
+  demand-driven frame schedule stalls on some drivers, which left typed text off screen;
+- native clipboard editing commands in webviews (`WM_COPY`, `WM_PASTE`) instead of Chromium's refused `execCommand`.
+
+Everything the port documents below — coverage, ledger and build steps — still comes from RSCode and is credited to it.
+Upstream issues belong in [rokartur/rscode](https://github.com/rokartur/rscode/issues); fork-specific ones in this repository.
 ## Build
 
-RSCode implements the VS Code 1.151.0 workbench, editor and services in Rust with [GPUI](https://www.gpui.rs). Extensions run unchanged in VS Code’s extension host on Bun. The default gallery is Open VSX, and you can add other galleries as stores.
+Delcom Editor implements the VS Code 1.151.0 workbench, editor and services in Rust with [GPUI](https://www.gpui.rs). Extensions run unchanged in VS Code’s extension host on Bun. The default gallery is Open VSX, and you can add other galleries as stores.
 
 This repository contains the port. The build reads the original VS Code source from a separate checkout.
 

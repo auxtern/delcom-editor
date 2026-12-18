@@ -119,8 +119,8 @@ mod tests {
     #[test]
     fn reads_the_checkout_product() {
         super::load(std::path::Path::new(env!("VSCODE_SRC")), false);
-        assert_eq!(super::name_long(), "RSCode");
-        assert_eq!(super::name_short(), "RSCode");
+        assert_eq!(super::name_long(), "Delcom Editor");
+        assert_eq!(super::name_short(), "Delcom Editor");
         assert_eq!(super::get("urlProtocol"), "rscode");
         assert_eq!(super::get("darwinBundleIdentifier"), "com.rokartur.rscode");
         assert!(super::get("version").as_str().is_some_and(|version| version.starts_with("1.151")));

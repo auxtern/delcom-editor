@@ -2314,4 +2314,3 @@ fn shrink_workspace_folder_cwd_pairs(pairs: Vec<WorkspaceFolderCwdPair>) -> Vec<
     let kept: std::collections::HashSet<usize> = chosen.into_values().collect();
     pairs.into_iter().enumerate().filter(|(index, _)| kept.contains(index)).map(|(_, pair)| pair).collect()
 }
-

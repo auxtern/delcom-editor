@@ -25,8 +25,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GWL_STYLE, GetWindowLongW, IsChild, RegisterClassW, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER, SetParent, SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSW, WS_CHILD,
-    WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GWL_STYLE, GetWindowLongW, IsChild, RegisterClassW, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetParent, SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 use windows::core::{HSTRING, Interface, PCWSTR, PWSTR, w};
 
@@ -119,6 +118,32 @@ pub(super) struct Native {
 }
 
 impl Native {
+    /// `webviewElement.ts` `cut`, `copy`, `paste`, `selectAll`, `undo` and `redo`, run by Chromium itself: the
+    /// host page's `execCommand` refuses the clipboard commands without a user gesture, so the WebView2's child
+    /// window gets the window message Chromium handles for them (`WM_PASTE` reads the clipboard into the focused
+    /// field, `WM_COPY` writes it).
+    pub(super) fn edit_command(&self, command: &str) {
+        const WM_CUT: u32 = 0x0300;
+        const WM_COPY: u32 = 0x0301;
+        const WM_PASTE: u32 = 0x0302;
+        const WM_CLEAR: u32 = 0x0303;
+        const WM_UNDO: u32 = 0x0304;
+        const EM_SETSEL: u32 = 0x00B1;
+        // SAFETY: the child window belongs to this live host; Chromium answers these in its own focused field.
+        unsafe {
+            match command {
+                "copy" => drop(SendMessageW(self.host.hwnd, WM_COPY, None, None)),
+                "cut" => drop(SendMessageW(self.host.hwnd, WM_CUT, None, None)),
+                "paste" => drop(SendMessageW(self.host.hwnd, WM_PASTE, None, None)),
+                "selectAll" => drop(SendMessageW(self.host.hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)))),
+                "undo" => drop(SendMessageW(self.host.hwnd, WM_UNDO, None, None)),
+                "redo" => drop(SendMessageW(self.host.hwnd, WM_UNDO, None, None)),
+                "delete" => drop(SendMessageW(self.host.hwnd, WM_CLEAR, None, None)),
+                _ => {}
+            }
+        }
+    }
+
     pub(super) fn new(window: &Window, resources: Rc<Resources>, url: String) -> Self {
         let parent = gpui_hwnd(window);
         let host = Rc::new(Host { hwnd: child_window(parent), controller: RefCell::default(), webview: RefCell::default(), frame: Cell::default(), closed: Cell::default() });

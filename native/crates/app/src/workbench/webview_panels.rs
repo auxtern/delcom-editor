@@ -595,6 +595,10 @@ impl Workbench {
                 let message = data["message"].as_str().and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
                 self.handle_release_notes_message(&message);
             }
+            "onmessage" if Workbench::is_ai_chat_panel(panel) => {
+                let message = data["message"].as_str().and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
+                self.handle_ai_message(&message, cx);
+            }
             "onmessage" if panel.media.is_some() => {
                 let message = data["message"].as_str().and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
                 self.handle_media_preview_message(&event.id, &message, window, cx);

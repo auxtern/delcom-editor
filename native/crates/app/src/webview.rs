@@ -189,14 +189,11 @@ impl Webview {
         self.send("focus", Value::Null);
     }
 
-    /// `webviewElement.ts` `cut`, `copy`, `paste`, `selectAll`, `undo`, `redo`. WebView2's Chromium runs the host page's
-    /// `execCommand` as Electron's does; WebKit's needs clipboard access that every page in the webview would get, so it
-    /// runs its own command.
+    /// `webviewElement.ts` `cut`, `copy`, `paste`, `selectAll`, `undo`, `redo`: each platform's own view runs it.
+    /// Chromium refuses `execCommand`'s clipboard commands without a user gesture, so WebView2 gets the window
+    /// messages it handles for them (`windows.rs` `Native::edit_command`), as WebKit gets its own actions.
     pub fn edit_command(&mut self, command: &str) {
         self.native.take_keyboard();
-        #[cfg(target_os = "windows")]
-        self.send("execCommand", json!(command));
-        #[cfg(not(target_os = "windows"))]
         self.native.edit_command(command);
     }
 

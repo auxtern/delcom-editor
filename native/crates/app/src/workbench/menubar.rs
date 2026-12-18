@@ -34,6 +34,41 @@ use crate::update::State;
 
 /// GTK 3 Adwaita's `menubar > menuitem`: a 16px minimum height and 4px of padding above and below.
 const NATIVE_MENU_BAR_HEIGHT: f32 = 24.;
+/// menubar.css `.menubar .toolbar-toggle-more` (22px + 8px*2 padding) and `.menubar.overflow-menu-only` (38px).
+pub(super) const OVERFLOW_BUTTON_WIDTH: f32 = 38.;
+
+/// menubar.ts `updateOverflowAction`: returns `Some(shown)` when menus overflow into the `...` button
+/// (`shown > 0`) or into the single hamburger `menu` button (`shown == 0`), and `None` when all fit.
+pub(super) fn menubar_overflow(widths: &[f32], available: f32) -> Option<usize> {
+    if widths.is_empty() || available <= 0. {
+        return None;
+    }
+    let mut current = 0.;
+    let mut shown = 0;
+    let mut full = false;
+    for &width in widths {
+        if current + width > available {
+            full = true;
+            break;
+        }
+        current += width;
+        shown += 1;
+    }
+    // If below minimum menu threshold, show the overflow menu only as hamburger menu.
+    if shown as f32 - 1. <= widths.len() as f32 / 4. {
+        full = true;
+        shown = 0;
+        current = 0.;
+    }
+    if !full {
+        return None;
+    }
+    while current + OVERFLOW_BUTTON_WIDTH > available && shown > 0 {
+        shown -= 1;
+        current -= widths[shown];
+    }
+    Some(shown)
+}
 
 actions!(menubar, [Hide, HideOthers, ShowAll]);
 
@@ -259,6 +294,7 @@ impl Workbench {
             .debug_selector(|| "window-appicon".into())
             .w(px(35.))
             .h_full()
+            .flex_none()
             .flex()
             .items_center()
             .justify_center()
@@ -345,10 +381,19 @@ impl Workbench {
                 &own_context
             }
         };
-        let mut titles = Vec::new();
-        let mut index = 0;
+        let mut menu_items = Vec::new();
         for action in menu_actions(&self.menus, MenuId::MenubarMainMenu, context) {
             let MenuAction::Submenu { title, .. } = action else { continue };
+            let width = super::panel::text_width(&mnemonic_menu_label(&title), 13., window) + 16.;
+            menu_items.push((title, width));
+        }
+        let widths: Vec<f32> = menu_items.iter().map(|(_, width)| *width).collect();
+        let available = f32::from(self.menubar_focus.container_bounds.get().size.width);
+        let overflow_from = menubar_overflow(&widths, available);
+        self.menubar_focus.overflow_from.set(overflow_from);
+        let shown = overflow_from.unwrap_or(menu_items.len());
+        let mut titles = Vec::new();
+        for (index, (title, _)) in menu_items.into_iter().take(shown).enumerate() {
             let group: SharedString = format!("menubar-{index}").into();
             let highlighted = self.menubar_focus.highlighted(index);
             let label = match self.menubar_focus.show_mnemonics {
@@ -378,9 +423,47 @@ impl Workbench {
                 }))
                 .child(label);
             titles.push(title_button);
-            index += 1;
         }
-        Some(menubar.children(titles).when_some(self.menubar_focus.handle().filter(|_| focused_bar), |menubar, handle| menubar.track_focus(handle)))
+        if let Some(overflow_index) = overflow_from {
+            let group: SharedString = if overflow_index == 0 { "menubar-hamburger".into() } else { "menubar-more".into() };
+            let highlighted = self.menubar_focus.highlighted(overflow_index);
+            let icon_name = if overflow_index == 0 { "menu" } else { "menubar-more" };
+            let icon_color = if highlighted { selection_foreground.unwrap_or(foreground) } else { foreground };
+            let label = div()
+                .w(px(OVERFLOW_BUTTON_WIDTH))
+                .h(px(22.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(5.))
+                .when(!focused_bar, |label| label.group_hover(group.clone(), move |label| label.bg(selection)))
+                .when(highlighted, |label| label.bg(selection))
+                .when(highlighted && focused_bar, |label| label.relative().child(div().absolute().inset_0().rounded(px(5.)).border_1().border_color(focus_border)))
+                .child(self.icon(icon_name, 16., 16., icon_color));
+            let overflow_button = button(group.clone(), self.menubar_focus.title_bounds(overflow_index))
+                .group(group)
+                .on_mouse_down(MouseButton::Left, cx.listener(move |workbench, _, window, cx| {
+                    cx.stop_propagation();
+                    workbench.menubar_title_mouse_down(overflow_index, window, cx)
+                }))
+                .on_hover(cx.listener(move |workbench, hovered: &bool, window, cx| {
+                    if *hovered {
+                        workbench.menubar_title_hover(overflow_index, window, cx);
+                    }
+                }))
+                .child(label);
+            titles.push(overflow_button);
+        }
+        Some(
+            menubar
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .child(super::panel::size_tracker(self.menubar_focus.container_bounds.clone()))
+                .children(titles)
+                .when_some(self.menubar_focus.handle().filter(|_| focused_bar), |menubar, handle| menubar.track_focus(handle)),
+        )
     }
 
     /// Opens the menu bar's menu `index` below `anchor`, or under `compact` (`None`) a menu of the menus.

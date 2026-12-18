@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'nonce-{{nonce}}'; script-src 'nonce-{{nonce}}';" />
+		<style nonce="{{nonce}}">
+			:root {
+				--bg: var(--vscode-sideBar-background, #181818);
+				--fg: var(--vscode-sideBar-foreground, #d4d4d4);
+				--muted: rgba(212, 212, 212, 0.55);
+				--line: rgba(255, 255, 255, 0.08);
+				--card: rgba(255, 255, 255, 0.045);
+				--card-hover: rgba(255, 255, 255, 0.08);
+				--accent: var(--vscode-button-background, #4f8cff);
+				--accent-fg: var(--vscode-button-foreground, #ffffff);
+				--input: var(--vscode-input-background, #252526);
+				--input-border: rgba(255, 255, 255, 0.12);
+				--focus: var(--vscode-focusBorder, #4f8cff);
+				--code: rgba(255, 255, 255, 0.06);
+			}
+			body.light {
+				--bg: var(--vscode-sideBar-background, #f7f7f8);
+				--fg: var(--vscode-sideBar-foreground, #1f1f1f);
+				--muted: rgba(31, 31, 31, 0.55);
+				--line: rgba(0, 0, 0, 0.08);
+				--card: rgba(0, 0, 0, 0.04);
+				--card-hover: rgba(0, 0, 0, 0.07);
+				--input: #ffffff;
+				--input-border: rgba(0, 0, 0, 0.14);
+				--code: rgba(0, 0, 0, 0.05);
+			}
+			* { box-sizing: border-box; }
+			html, body { height: 100%; margin: 0; padding: 0; }
+			body {
+				background: var(--bg);
+				color: var(--fg);
+				font-family: var(--vscode-font-family, system-ui, "Segoe UI", sans-serif);
+				font-size: 12.5px;
+				line-height: 1.5;
+				display: flex;
+				flex-direction: column;
+				overflow: hidden;
+			}
+			button {
+				font: inherit;
+				cursor: pointer;
+				border-radius: 6px;
+				border: 1px solid transparent;
+				padding: 5px 10px;
+				background: transparent;
+				color: var(--fg);
+				transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+			}
+			button:hover { background: var(--card-hover); }
+			button.primary { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+			button.primary:hover { filter: brightness(1.08); }
+			button.ghost { color: var(--muted); }
+			button:disabled { opacity: 0.45; cursor: default; }
+			select, input[type="text"], input[type="password"], textarea {
+				font: inherit;
+				color: var(--fg);
+				background: var(--input);
+				border: 1px solid var(--input-border);
+				border-radius: 6px;
+				padding: 6px 8px;
+				outline: none;
+				width: 100%;
+			}
+			select:focus, input:focus, textarea:focus { border-color: var(--focus); }
+			/* header */
+			header { display: flex; align-items: center; gap: 6px; padding: 10px 12px 8px; }
+			header .brand { display: flex; align-items: center; gap: 7px; margin-right: auto; min-width: 0; }
+			header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+			header .name { font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			header .badge { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+			.toolbar { display: flex; align-items: center; gap: 6px; padding: 0 12px 10px; }
+			.toolbar select { flex: 1; min-width: 0; padding: 5px 8px; }
+			.toolbar .icon-btn { padding: 5px 8px; color: var(--muted); }
+			/* settings panel */
+			#settings { display: none; flex-direction: column; gap: 10px; padding: 10px 12px 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); max-height: 55%; overflow-y: auto; }
+			#settings.open { display: flex; }
+			#settings h2 { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; font-weight: 600; }
+			.provider { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--card); }
+			.provider label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+			.provider .row { display: flex; gap: 6px; }
+			.provider .row button { flex: 1; }
+			.hint { font-size: 11px; color: var(--muted); }
+			label.check { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); cursor: pointer; }
+			label.check input { accent-color: var(--accent); }
+			.actions { display: flex; gap: 6px; }
+			/* messages */
+			#messages { flex: 1; overflow-y: auto; padding: 4px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
+			.message { display: flex; flex-direction: column; gap: 3px; animation: fade 140ms ease; }
+			@keyframes fade { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+			.message .who { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+			.message .body { white-space: pre-wrap; word-break: break-word; border-radius: 8px; padding: 7px 9px; background: var(--card); }
+			.message.user { align-items: flex-end; }
+			.message.user .body { background: var(--accent); color: var(--accent-fg); }
+			.message.error .body { background: rgba(220, 70, 70, 0.14); border: 1px solid rgba(220, 70, 70, 0.35); }
+			.message .body code { font-family: var(--vscode-editor-font-family, Consolas, monospace); background: var(--code); border-radius: 4px; padding: 1px 4px; }
+			.message .body pre { margin: 6px 0 2px; padding: 8px; border-radius: 6px; background: var(--code); overflow-x: auto; }
+			.message .body pre code { background: none; padding: 0; }
+			.empty { margin: auto; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; }
+			.empty .big { font-size: 13px; color: var(--fg); font-weight: 600; }
+			/* composer */
+			footer { border-top: 1px solid var(--line); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
+			#prompt { resize: none; min-height: 60px; max-height: 160px; padding: 8px 9px; }
+			footer .row { display: flex; align-items: center; gap: 6px; }
+			footer .row .grow { flex: 1; }
+			#status { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.typing .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); margin-right: 3px; animation: blink 1s infinite; }
+			.typing .dot:nth-child(2) { animation-delay: 0.2s; }
+			.typing .dot:nth-child(3) { animation-delay: 0.4s; }
+			@keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+		</style>
+	</head>
+	<body class="{{theme}}">
+		<header>
+			<div class="brand"><span class="dot"></span><span class="name">Delcom AI</span><span class="badge" id="model-badge">—</span></div>
+			<button class="ghost icon-btn" id="clear" title="Clear the conversation">Clear</button>
+			<button class="ghost icon-btn" id="settings-toggle" title="Providers, base URLs, API keys and models">Settings</button>
+		</header>
+
+		<div class="toolbar">
+			<select id="model" title="Model"></select>
+			<select id="provider" title="Provider" style="max-width: 42%"></select>
+			<label class="check" title="Send the open file or the selection with the question"><input type="checkbox" id="context" checked /> code</label>
+		</div>
+
+		<section id="settings">
+			<h2>Providers</h2>
+			<div id="providers" style="display:flex;flex-direction:column;gap:8px"></div>
+			<div class="actions">
+				<button class="ghost" id="add-provider">+ Add provider</button>
+				<button class="primary grow" id="save">Save</button>
+			</div>
+			<span class="hint">Any OpenAI-compatible server. Base URL e.g. <code>http://localhost:1234/v1</code>.</span>
+			<h2>Behaviour</h2>
+			<textarea id="system" rows="2" placeholder="System prompt…"></textarea>
+		</section>
+
+		<div id="messages"></div>
+
+		<footer>
+			<textarea id="prompt" placeholder="Ask about the code…"></textarea>
+			<div class="row">
+				<span class="hint">Ctrl+Enter to send</span>
+				<span class="grow"></span>
+				<button class="ghost" id="stop" disabled>Stop</button>
+				<button class="primary" id="send">Send</button>
+			</div>
+			<div id="status"></div>
+		</footer>
+
+		<script nonce="{{nonce}}">
+			const vscode = acquireVsCodeApi();
+			const $ = id => document.getElementById(id);
+			let config = { providers: [], active: null, autocomplete: { enabled: false, model: "", maxTokens: 64 }, systemPrompt: "" };
+			let context = null;
+			let streaming = false;
+			let current = null;
+
+			function post(type, extra) { vscode.postMessage(Object.assign({ type }, extra || {})); }
+			function providerById(id) { return config.providers.find(provider => provider.id === id); }
+			function activePair() {
+				const provider = providerById((config.active && config.active.provider) || "") || config.providers[0];
+				const model = (config.active && config.active.model) || (provider && provider.models[0]) || "";
+				return { provider, model };
+			}
+
+			/* input text: render ```code``` blocks as <pre><code>, everything else as text */
+			function formatText(text) {
+				const out = [];
+				const parts = text.split(/```/);
+				parts.forEach((part, index) => {
+					const el = document.createElement(index % 2 === 1 ? "pre" : "span");
+					if (index % 2 === 1) {
+						const code = document.createElement("code");
+						const body = part.replace(/^[a-zA-Z0-9_+-]*\n/, "");
+						code.textContent = body;
+						el.appendChild(code);
+					} else {
+						el.textContent = part;
+						el.style.whiteSpace = "pre-wrap";
+					}
+					out.push(el);
+				});
+				return out;
+			}
+
+			function renderPickers() {
+				const pair = activePair();
+				$("provider").innerHTML = "";
+				config.providers.forEach(provider => {
+					const option = document.createElement("option");
+					option.value = provider.id;
+					option.textContent = provider.title || provider.id || provider.apiBase || "(unnamed)";
+					option.selected = pair.provider === provider;
+					$("provider").appendChild(option);
+				});
+				const models = pair.provider ? pair.provider.models : [];
+				$("model").innerHTML = "";
+				models.forEach(model => {
+					const option = document.createElement("option");
+					option.value = model;
+					option.textContent = model;
+					option.selected = model === pair.model;
+					$("model").appendChild(option);
+				});
+				$("model-badge").textContent = pair.model || "no model";
+				$("status").textContent = config.providers.length
+					? (context && context.path ? (context.selection ? "context: selection" : "context: " + context.path.split(/[\\/]/).pop()) : "no open file for context")
+					: "Add a provider in Settings to start.";
+			}
+
+			function renderSettings() {
+				const container = $("providers");
+				container.innerHTML = "";
+				config.providers.forEach((provider, index) => {
+					const card = document.createElement("div");
+					card.className = "provider";
+					card.dataset.index = index;
+					card.innerHTML = `
+						<label>Name<input type="text" data-field="title" placeholder="LM Studio" /></label>
+						<label>Base URL<input type="text" data-field="apiBase" placeholder="http://localhost:1234/v1" /></label>
+						<label>API key<input type="password" data-field="apiKey" placeholder="empty for a local server" /></label>
+						<label>Models<input type="text" data-field="models" placeholder="comma separated, or Fetch" /></label>
+						<div class="row">
+							<button class="ghost" data-action="fetch">Fetch models</button>
+							<button class="ghost" data-action="remove">Remove</button>
+						</div>`;
+					card.querySelector('[data-field="title"]').value = provider.title || "";
+					card.querySelector('[data-field="apiBase"]').value = provider.apiBase || "";
+					card.querySelector('[data-field="apiKey"]').value = provider.apiKey || "";
+					card.querySelector('[data-field="models"]').value = (provider.models || []).join(", ");
+					card.querySelector('[data-action="fetch"]').onclick = () => {
+						readSettings();
+						post("listModels", { provider: provider.id });
+						$("status").textContent = "asking the provider for its models…";
+					};
+					card.querySelector('[data-action="remove"]').onclick = () => {
+						readSettings();
+						config.providers.splice(index, 1);
+						renderSettings();
+						renderPickers();
+					};
+					container.appendChild(card);
+				});
+				$("system").value = config.systemPrompt || "";
+			}
+
+			function readSettings() {
+				document.querySelectorAll("#providers .provider").forEach(card => {
+					const index = Number(card.dataset.index);
+					const provider = config.providers[index];
+					if (!provider) return;
+					provider.title = card.querySelector('[data-field="title"]').value.trim();
+					provider.apiBase = card.querySelector('[data-field="apiBase"]').value.trim();
+					provider.apiKey = card.querySelector('[data-field="apiKey"]').value;
+					provider.models = card.querySelector('[data-field="models"]').value.split(",").map(model => model.trim()).filter(Boolean);
+					provider.id = provider.id || provider.title || provider.apiBase || `provider-${index + 1}`;
+				});
+				config.systemPrompt = $("system").value;
+			}
+
+			function showEmpty() {
+				if ($("messages").children.length) return;
+				const empty = document.createElement("div");
+				empty.className = "empty";
+				empty.id = "empty";
+				empty.innerHTML = `<div class="big">Ask about your code</div><div class="hint">The open file or the selection is sent as context.</div>`;
+				$("messages").appendChild(empty);
+			}
+
+			function addMessage(who, text) {
+				const empty = $("empty");
+				if (empty) empty.remove();
+				const wrap = document.createElement("div");
+				wrap.className = `message ${who}`;
+				const label = document.createElement("span");
+				label.className = "who";
+				label.textContent = who === "user" ? "You" : who === "assistant" ? "Delcom AI" : "Error";
+				const body = document.createElement("div");
+				body.className = "body";
+				body.textContent = text || "";
+				wrap.appendChild(label);
+				wrap.appendChild(body);
+				$("messages").appendChild(wrap);
+				scrollToEnd();
+				return body;
+			}
+
+			function scrollToEnd() { $("messages").scrollTop = $("messages").scrollHeight; }
+
+			function send() {
+				const text = $("prompt").value.trim();
+				if (!text || streaming) return;
+				if (!config.providers.length) {
+					$("status").textContent = "Add a provider in Settings first.";
+					$("settings").classList.add("open");
+					return;
+				}
+				$("prompt").value = "";
+				addMessage("user", text);
+				current = addMessage("assistant", "");
+				current.classList.add("typing");
+				current.innerHTML = `<span class="dot"></span><span class="dot"></span><span class="dot"></span>`;
+				streaming = true;
+				$("send").disabled = true;
+				$("stop").disabled = false;
+				post("send", { text, includeContext: $("context").checked });
+			}
+
+			$("send").onclick = send;
+			$("stop").onclick = () => post("cancel");
+			$("prompt").addEventListener("keydown", event => {
+				if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+					event.preventDefault();
+					send();
+				}
+			});
+			$("clear").onclick = () => { $("messages").innerHTML = ""; showEmpty(); };
+			$("settings-toggle").onclick = () => $("settings").classList.toggle("open");
+			$("add-provider").onclick = () => {
+				readSettings();
+				config.providers.push({ id: `provider-${config.providers.length + 1}`, title: "", apiBase: "", apiKey: "", models: [] });
+				renderSettings();
+			};
+			$("save").onclick = () => {
+				readSettings();
+				post("saveConfig", { config });
+				$("status").textContent = "saving…";
+			};
+			$("provider").onchange = () => {
+				const provider = providerById($("provider").value);
+				config.active = { provider: $("provider").value, model: (provider && provider.models[0]) || "" };
+				post("saveConfig", { config });
+				renderPickers();
+			};
+			$("model").onchange = () => {
+				config.active = { provider: $("provider").value, model: $("model").value };
+				post("saveConfig", { config });
+			};
+
+			/* Ctrl+C / Ctrl+V inside inputs: the host page prevents the browser's default edit keys and forwards
+			   them as did-keydown, and navigator.clipboard is refused in this origin, so the clipboard goes through
+			   the host: copy sends the text to write, paste asks for the text to insert. */
+			let pendingPaste = null;
+			document.addEventListener("keydown", event => {
+				if (!(event.ctrlKey || event.metaKey)) return;
+				const target = event.target;
+				if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
+				const key = event.key.toLowerCase();
+				if (key === "c") {
+					const value = target.value.substring(target.selectionStart, target.selectionEnd);
+					if (value) { event.preventDefault(); post("copy", { text: value }); }
+				} else if (key === "v") {
+					event.preventDefault();
+					pendingPaste = { target, start: target.selectionStart, end: target.selectionEnd };
+					post("paste");
+				} else if (key === "x") {
+					const value = target.value.substring(target.selectionStart, target.selectionEnd);
+					if (value) {
+						event.preventDefault();
+						post("copy", { text: value });
+						target.setRangeText("", target.selectionStart, target.selectionEnd, "end");
+						target.dispatchEvent(new Event("input", { bubbles: true }));
+					}
+				} else if (key === "a") {
+					event.preventDefault();
+					target.select();
+				} else if (key === "enter") {
+					event.preventDefault();
+					send();
+				}
+			}, true);
+
+			window.addEventListener("message", event => {
+				const message = event.data;
+				if (!message || !message.type) return;
+				switch (message.type) {
+					case "config": {
+						const next = Object.assign({}, message);
+						delete next.type;
+						delete next.context;
+						config = next;
+						context = message.context;
+						renderPickers();
+						renderSettings();
+						break;
+					}
+					case "models": {
+						const provider = providerById(message.provider);
+						if (provider && message.models) {
+							provider.models = message.models;
+							renderSettings();
+							renderPickers();
+							$("status").textContent = `${message.models.length} models from ${provider.title || provider.apiBase}`;
+						}
+						break;
+					}
+					case "delta": {
+						if (current) {
+							current.classList.remove("typing");
+							current.textContent += message.text;
+							scrollToEnd();
+						}
+						break;
+					}
+					case "done": {
+						streaming = false;
+						$("send").disabled = false;
+						$("stop").disabled = true;
+						if (current) { current.classList.remove("typing"); }
+						$("status").textContent = message.cancelled ? "stopped" : "";
+						$("prompt").focus();
+						current = null;
+						break;
+					}
+					case "error": {
+						streaming = false;
+						$("send").disabled = false;
+						$("stop").disabled = true;
+						addMessage("error", message.text || "unknown error");
+						current = null;
+						break;
+					}
+					case "saved":
+						$("status").textContent = "saved";
+						break;
+					case "clipboard": {
+						if (pendingPaste && !streaming) {
+							const target = pendingPaste.target;
+							if (target && target.isConnected) {
+								target.focus();
+								target.setRangeText(message.text || "", pendingPaste.start, pendingPaste.end, "end");
+								target.dispatchEvent(new Event("input", { bubbles: true }));
+							}
+						}
+						pendingPaste = null;
+						break;
+					}
+				}
+			});
+
+			showEmpty();
+			post("ready");
+		</script>
+	</body>
+</html>

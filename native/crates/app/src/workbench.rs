@@ -6,6 +6,7 @@ pub mod accessibility;
 pub mod accessible_view;
 pub mod new_file;
 mod action_bar;
+mod ai;
 mod actions;
 mod part_navigation;
 mod activity_bar_menu;
@@ -315,7 +316,7 @@ use config::service::Settings;
 use config::workspace::Workspace;
 use storage::Storage;
 
-use gpui::{ClickEvent, Context, Div, DragMoveEvent, ExternalPaths, FocusHandle, FontFeatures, FontWeight, MouseButton, MouseDownEvent, Rgba, Stateful, Task, Window, canvas, div, point, prelude::*, px, rgb, svg, transparent_black};
+use gpui::{ClickEvent, Context, Div, DragMoveEvent, ExternalPaths, FocusHandle, FontFeatures, FontWeight, MouseButton, MouseDownEvent, Rgba, Stateful, Task, Window, canvas, div, point, prelude::*, px, svg, transparent_black};
 use serde_json::Value;
 
 use crate::commands::Commands;
@@ -829,7 +830,7 @@ impl Render for Workbench {
                 }
             }))
             .child(self.aria_live_region())
-            .capture_any_mouse_down(cx.listener(|workbench, _, window, cx| {
+            .capture_any_mouse_down(cx.listener(|workbench, _event: &gpui::MouseDownEvent, window, cx| {
                 workbench.cancel_keybinding_repeat();
                 workbench.user_activity(cx);
                 // menubar.ts: a press outside the focused bar is a focus out.
@@ -1120,6 +1121,7 @@ impl Workbench {
         workbench.register_media_preview_commands();
         workbench.register_image_carousel_commands();
         workbench.register_release_notes_commands();
+        workbench.register_ai_commands();
         workbench.register_inspect_tokens_commands();
         workbench.register_word_wrap_commands();
         workbench.register_editor_commands();
@@ -1537,6 +1539,9 @@ impl Workbench {
             .items_center()
             // .command-center-center is 38vw wide plus its border (titlebarpart.css).
             .w(px(viewport_width * 0.38 + 2.))
+            .min_w_0()
+            .flex_shrink_1()
+            .overflow_hidden()
             .relative()
             .cursor_pointer()
             .h(px(24.))
@@ -1557,8 +1562,8 @@ impl Workbench {
                     .pr(px(12.))
                     .child(actions.flex_1().min_w_0().overflow_hidden())
                     .child(div().debug_selector(|| "command-center-spacer".into()).px(px(8.)).opacity(0.5).child(self.icon("circle-small-filled", 16., 16., self.color("commandCenter.foreground"))))
-                    .child(div().debug_selector(|| "command-center-label".into()).flex_1().min_w_0().child(div().pl(px(8.)).child(self.command_center_label()))),
-                None => center.child(div().debug_selector(|| "command-center-label".into()).child(self.command_center_label())),
+                    .child(div().debug_selector(|| "command-center-label".into()).flex_1().min_w_0().overflow_hidden().whitespace_nowrap().child(div().pl(px(8.)).child(self.command_center_label()))),
+                None => center.child(div().debug_selector(|| "command-center-label".into()).min_w_0().overflow_hidden().whitespace_nowrap().child(self.command_center_label())),
             })
             .child(self.hover_target("command-center", HoverContent::Text(self.command_center_tooltip()), HoverOptions::instant()))
             .on_mouse_down(MouseButton::Right, cx.listener(show_command_center_context_menu))
@@ -1576,7 +1581,7 @@ impl Workbench {
         // commandCenterControl.ts: the center is a nested toolbar, a tab stop of its own after the navigation buttons'.
         let title_item = |bar: &'static str, key: &str, item: Stateful<Div>, cx: &gpui::App| self.action_bar_item_with_tab_stop(bar, key, key == "center", item, cx).into_any_element();
         let title_bar_toolbar = |bar: &'static str, toolbar: Div, cx: &mut Context<Self>| self.action_bar(bar, false, toolbar, cx);
-        let title = div().id("window-title").flex().items_center().map(|title| match command_center_visible {
+        let title = div().id("window-title").min_w_0().flex_shrink_1().overflow_hidden().flex().items_center().map(|title| match command_center_visible {
             // commandCenterControl.ts: the navigation buttons and the center are `MenuId.CommandCenter`'s toolbar.
             true => {
                 let mut items = Vec::new();
@@ -1587,7 +1592,7 @@ impl Workbench {
                     items.push(title_item(command_center_bar, "forward", forward, cx));
                 }
                 items.push(title_item(command_center_bar, "center", command_center, cx));
-                title.child(title_bar_toolbar(command_center_bar, div().flex().items_center().children(items), cx)).child(div().w(px(6.)))
+                title.child(title_bar_toolbar(command_center_bar, div().flex().items_center().min_w_0().children(items), cx)).child(div().w(px(6.)))
             }
             false if native_title => title,
             false => title.text_size(px(12.)).text_color(foreground).debug_selector(|| "window-title".into()).child(self.window_title()),
@@ -1610,15 +1615,10 @@ impl Workbench {
                 }
             }));
         let height = self.title_bar_height(compact);
-        // titlebarpart.css: the items center in the bar above its 1px border, 1.5px higher in a 32px bar than in a 35px one;
-        // the plain window title is a 22px line, 0.5px higher than the 24px command center's middle.
-        let lift = (35. - height) / 2.;
-        let (top, line) = match command_center_visible {
-            true => (6.5 - lift, 24.),
-            false => (6.5 - lift + 0.5, 22.),
-        };
-        // titlebarpart.css `.mac .titlebar-container`: line-height 22px.
-        let center = div().absolute().top(px(top)).w_full().h(px(line)).flex().justify_center().items_center().line_height(px(22.)).opacity(opacity).child(title);
+        let has_center = command_center_visible || !native_title;
+        let line = if command_center_visible { 24. } else { 22. };
+        // titlebarpart.css `.titlebar-center`: 60% width, max-width fit-content, min-width 0, 10px horizontal margin.
+        let center = div().h(px(line)).mx(px(10.)).min_w_0().flex_shrink_1().flex().justify_center().items_center().line_height(px(22.)).opacity(opacity).child(title);
         // titlebarPart.ts `createActionToolBarMenus`: the editor actions and a separator before the layout actions, whose
         // Customize Layout moves into the overflow then (layoutActions.ts `EditorActionsInTitleBar`).
         let editor_actions = !auxiliary && self.title_bar_has_editor_actions();
@@ -1731,44 +1731,79 @@ impl Workbench {
             let more = self.editor_title_more_button(foreground, true, cx);
             actions.push(title_item(actions_bar, "more", more, cx));
         }
-        let right = div()
-            .absolute()
-            .top(px(7.5 - lift))
-            // On Windows and in a frameless Linux window the toolbar ends at the window controls.
-            .right(px(if OS == Os::Windows || linux_controls { 138. + 12. } else { 12. }))
-            .opacity(opacity)
+        let right_toolbar = div()
             .flex()
+            .items_center()
             .gap(px(4.))
             .when(OS == Os::Windows, |right| right.occlude())
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .when(!compact, |right| right.children(self.update_title_bar_entry(update_bar, !auxiliary, cx)))
             .child(title_bar_toolbar(actions_bar, div().flex().gap(px(4.)).children(actions), cx));
+        // titlebarpart.css `.titlebar-right`: balances `.titlebar-left` around `.titlebar-center` and holds window controls.
+        let right = div()
+            .when(has_center, |right| right.w(gpui::relative(0.2)).flex_grow_1())
+            .when(!has_center, |right| right.flex_none().pl(px(16.)))
+            // titlebarpart.css `.titlebar-right` asks for `min-width: fit-content`; gpui has no fit-content length and a
+            // flex item's default `min-width: auto` already keeps it as wide as its content.
+            .h_full()
+            .flex()
+            .items_center()
+            .justify_end()
+            .child(right_toolbar.opacity(opacity))
+            .child(div().w(px(12.)))
+            .when(OS == Os::Windows, |right| right.child(self.window_controls(foreground, background, window, cx)))
+            .when(linux_controls, |right| right.child(self.window_controls(foreground, background, window, cx).opacity(opacity)));
+        let left = match OS != Os::Macintosh {
+            true => {
+                let min_icon = if !window.is_fullscreen() && !(cfg!(target_os = "linux") && self.native_title_bar) { 35. } else { 0. };
+                let menubar_visible = !auxiliary
+                    && !self.has_native_menu()
+                    && match menubar::menubar_visibility(&self.setting("window.menuBarVisibility")) {
+                        "hidden" => false,
+                        "toggle" => self.menubar_focus.state >= menubar::MenubarState::Focused,
+                        _ => true,
+                    };
+                let min_menu = if menubar_visible { menubar::OVERFLOW_BUTTON_WIDTH } else { 0. };
+                self.title_bar_left(auxiliary, foreground, global_context.as_ref(), window, cx)
+                    .when(has_center, |left| left.w(gpui::relative(0.2)).flex_grow_1())
+                    .when(!has_center, |left| left.flex_1())
+                    .min_w(px(min_icon + min_menu))
+                    .h_full()
+                    .items_center()
+                    .justify_start()
+                    .overflow_hidden()
+                    .opacity(opacity)
+            }
+            false => div().when(has_center, |left| left.w(gpui::relative(0.2)).flex_grow_1()).when(!has_center, |left| left.flex_1()).min_w_0(),
+        };
         // titlebarPart.ts `updateStyles`: an auxiliary title bar keeps `titleBar.border` under the modern UI.
         let border = self.theme.color("titleBar.border").filter(|_| auxiliary);
         div()
             .debug_selector(|| "titlebar".into())
             .relative()
             .h(px(height))
+            .w_full()
+            .flex()
+            .flex_row()
+            .items_center()
+            .overflow_hidden()
             .flex_none()
             .when_some(background, |bar, background| bar.bg(background))
             .when_some(border, |bar, border| bar.border_b_1().border_color(border))
-            .child(center)
-            .child(right)
             // titlebarPart.ts `createContentArea` off macOS: the app icon and the custom menu bar (`title_bar_left`).
-            .when(OS != Os::Macintosh, |bar| bar.child(self.title_bar_left(auxiliary, foreground, global_context.as_ref(), window, cx).absolute().left_0().top_0().h_full().opacity(opacity)))
-            // titlebarPart.ts on Windows: the window controls at the right, and the rest of the bar Windows' caption,
-            // which moves, snaps and maximizes the window.
-            .when(OS == Os::Windows, |bar| {
-                bar.window_control_area(gpui::WindowControlArea::Drag)
-                    .child(div().absolute().right_0().top_0().h_full().child(self.window_controls(foreground, background, window, cx)))
-            })
-            .when(linux_controls, |bar| bar.child(div().absolute().right_0().top_0().h_full().opacity(opacity).child(self.window_controls(foreground, background, window, cx))))
+            .child(left)
+            .when(has_center, |bar| bar.child(center))
+            .child(right)
+            // titlebarPart.ts on Windows: the rest of the bar is Windows' caption, which moves, snaps and maximizes the window.
+            .when(OS == Os::Windows, |bar| bar.window_control_area(gpui::WindowControlArea::Drag))
             // titlebarpart.css `.titlebar-drag-region`: the bar drags the window and a double click runs the system's
             // title bar action; the no-drag parts stop the press before it gets here.
             .when(!cfg!(target_os = "linux"), |bar| {
-                bar.on_mouse_down(MouseButton::Left, |event, window, _| match event.click_count {
-                    2 => window.titlebar_double_click(),
-                    _ => window.start_window_move(),
+                bar.on_mouse_down(MouseButton::Left, |event, window, _| {
+                    match event.click_count {
+                        2 => window.titlebar_double_click(),
+                        _ => window.start_window_move(),
+                    }
                 })
             })
             // Linux: only a frameless window drags (Electron's app region does nothing under the desktop's title
@@ -2351,16 +2386,16 @@ impl Workbench {
         header_case(text, self.setting("workbench.experimental.modernUIUppercaseViewHeaders") == true, preserve_case)
     }
 
-    /// The letterpress of an empty group, `size` wide (256px, 200px in a part of several groups): the RSCode logo
-    /// in place of upstream's, in the fill and opacity of upstream's letterpress-*.svg for the theme kind.
+    /// The letterpress of an empty group, `size` wide (256px, 200px in a part of several groups): the product logo
+    /// in place of upstream's, faint on the editor's background as upstream's letterpress-*.svg is, and solid in the
+    /// high-contrast themes where upstream draws it opaque.
     fn watermark(&self, size: f32) -> Div {
-        let color = match self.theme.kind {
-            ThemeKind::Dark => gpui::black().opacity(0.3),
-            ThemeKind::Light => gpui::black().opacity(0.1),
-            ThemeKind::HighContrastDark => rgb(0x3c3c3c).into(),
-            ThemeKind::HighContrastLight => rgb(0xd9d9d9).into(),
+        let opacity = match self.theme.kind {
+            ThemeKind::Dark => 0.3,
+            ThemeKind::Light => 0.1,
+            ThemeKind::HighContrastDark | ThemeKind::HighContrastLight => 1.,
         };
-        div().child(svg().external_path(letterpress_path()).size(px(size)).text_color(color))
+        div().child(gpui::img(self.app_logo.clone()).size(px(size)).opacity(opacity))
     }
 
     fn status_bar(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -2542,17 +2577,6 @@ fn is_tahoe_or_newer() -> bool {
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 fn is_tahoe_or_newer() -> bool {
     false
-}
-
-/// gpui draws svgs from paths: the letterpress (port/AppIcon.icon's cursor in one fill, its eyes cut out, cropped to the logo) is
-/// written once to the temporary folder.
-fn letterpress_path() -> String {
-    static PATH: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
-        let path = std::env::temp_dir().join(format!("rscode-letterpress-{}.svg", std::process::id()));
-        std::fs::write(&path, include_str!("workbench/letterpress.svg")).expect("the temporary folder is writable");
-        path.to_string_lossy().into_owned()
-    });
-    PATH.clone()
 }
 
 /// CSS `text-transform: capitalize`, which modernUI fontRamp.css puts in place of the part titles' and the call stack

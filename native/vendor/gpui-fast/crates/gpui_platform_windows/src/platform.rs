@@ -487,7 +487,18 @@ impl WindowsPlatform {
                     fast_frame_wake,
                     &crate::fast::frame_schedule::WatchedDevice::device(&fast_device),
                 );
-                while crate::fast::frame_schedule::Worker::wait(&fast_worker, &stop) {
+                // WORKAROUND (Intel Arc, Windows 11): the demand-driven schedule below never draws again after the
+                // first frames on this driver, so text arriving without a keystroke (a terminal echo, a file
+                // watch) stays off screen — typing in the terminal arrived seconds late. Drawing every presentable
+                // window on a timer instead is what keeps the screen in step here, so it is the default; set
+                // `GPUI_FORCE_REPAINT=0` to use the demand-driven schedule.
+                let force_repaint = std::env::var("GPUI_FORCE_REPAINT").map_or(true, |value| value != "0" && value != "false");
+                while if force_repaint {
+                    std::thread::sleep(std::time::Duration::from_millis(8));
+                    !stop.load(Ordering::Acquire)
+                } else {
+                    crate::fast::frame_schedule::Worker::wait(&fast_worker, &stop)
+                } {
                     let signal_source = crate::fast::frame_schedule::next(&vsync_provider);
                     let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
                     if stop.load(Ordering::Acquire) {
@@ -524,19 +535,30 @@ impl WindowsPlatform {
                             hwnd.frame_signal.take();
                             continue;
                         }
-                        if !crate::fast::frame_schedule::take_request(
+                        let requested = crate::fast::frame_schedule::take_request(
                             hwnd.as_raw(),
                             &hwnd.fast_frame_request,
-                        ) {
+                        );
+                        if !requested && !force_repaint {
                             continue;
                         }
                         if let Some(signal_at) = signal_at {
                             hwnd.frame_signal.record(signal_at, signal_source);
                         }
                         unsafe {
-                            RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE)
+                            let flags = if force_repaint {
+                                RDW_INVALIDATE
+                                    | windows::Win32::Graphics::Gdi::RDW_UPDATENOW
+                                    | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN
+                            } else {
+                                RDW_INVALIDATE
+                            };
+                            RedrawWindow(Some(hwnd.as_raw()), None, None, flags)
                                 .ok()
                                 .log_err();
+                            if force_repaint {
+                                windows::Win32::Graphics::Dwm::DwmFlush().ok();
+                            }
                             #[cfg(test)]
                             crate::fast::native_tests::paint_invalidated(hwnd.as_raw());
                         }

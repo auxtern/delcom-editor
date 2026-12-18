@@ -39,6 +39,10 @@ pub struct MenubarFocus {
     _blur: Option<Subscription>,
     /// Where each title was drawn, for the menu below it and the pointer over it while a menu is open.
     title_bounds: RefCell<Vec<Rc<Cell<Bounds<Pixels>>>>>,
+    /// The available bounds of the custom menu bar container for overflow layout.
+    pub container_bounds: Rc<Cell<Bounds<Pixels>>>,
+    /// `Some(shown)` when menus at `shown..` overflow into the more/hamburger button; `None` when all fit.
+    pub overflow_from: Cell<Option<usize>>,
     /// The Open Recent entries of the menu last opened, which its `openRecentMenuEntry/<index>` items open.
     pub recent: Vec<Value>,
 }
@@ -207,8 +211,12 @@ impl Workbench {
         self.menubar_focus.focused = Some(index);
         let anchor = self.menubar_focus.title_bounds(index).get();
         let menubar = self.menubar(window);
-        let Some((_, actions)) = menubar.menus.get(index) else { return };
-        let actions = custom_menu_actions(&menubar, actions);
+        let actions = if self.menubar_focus.overflow_from.get() == Some(index) {
+            menubar.menus.iter().skip(index).map(|(title, actions)| MenuAction::Submenu { title: title.clone(), actions: custom_menu_actions(&menubar, actions), checked: false }).collect()
+        } else {
+            let Some((_, actions)) = menubar.menus.get(index) else { return };
+            custom_menu_actions(&menubar, actions)
+        };
         self.menubar_focus.recent = menubar.recent.iter().map(|(_, entry)| entry.clone()).collect();
         let context = self.key_context(window);
         self.show_context_menu_actions(actions, &context, anchor, Vec::new(), window, cx);
@@ -239,9 +247,18 @@ impl Workbench {
         }
     }
 
+    /// Number of visible top-level items in the custom menu bar (shown menus plus the overflow button if active).
+    fn menubar_visible_count(&self, window: &Window) -> usize {
+        let total = self.menubar_titles(window).len();
+        match self.menubar_focus.overflow_from.get() {
+            Some(shown) => (shown + 1).min(total),
+            None => total,
+        }
+    }
+
     /// `focusPrevious` and `focusNext`: the next title gets the focus, or its menu opens when one is open.
     fn move_menubar_focus(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let count = self.menubar_titles(window).len();
+        let count = self.menubar_visible_count(window);
         let Some(index) = self.menubar_focus.focused.filter(|_| count > 0) else { return };
         let next = if forward { (index + 1) % count } else { (index + count - 1) % count };
         if next == index {
@@ -258,7 +275,8 @@ impl Workbench {
     }
 
     fn menubar_mnemonic_index(&self, key: &str, window: &Window) -> Option<usize> {
-        self.menubar_titles(window).iter().position(|title| mnemonic(title).as_deref() == Some(key))
+        let limit = self.menubar_focus.overflow_from.get().unwrap_or(usize::MAX);
+        self.menubar_titles(window).iter().take(limit).position(|title| mnemonic(title).as_deref() == Some(key))
     }
 
     /// `onModifierKeyToggled` of a modifier change: Alt pressed on a focused bar leaves it; the titles underline

@@ -1071,7 +1071,7 @@ impl Workbench {
         }
         // releaseNotesEditor.ts opens its webview with `Codicon.vscode`; the port draws its own logo (port/notes.md, Branding).
         if self.is_release_notes(&document.path) {
-            return Some(div().flex().items_center().h(px(line_height)).child(gpui::svg().external_path(super::letterpress_path()).size(px(16.)).text_color(foreground)));
+            return Some(div().flex().items_center().h(px(line_height)).child(gpui::img(self.app_logo.clone()).size(px(16.))));
         }
         if document.scheme == TERMINAL_EDITOR_SCHEME {
             return self.terminal_editor_icon(editor, line_height, foreground);

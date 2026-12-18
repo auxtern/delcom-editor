@@ -22,7 +22,7 @@ const FIRST_CHECK: Duration = Duration::from_secs(30);
 const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 /// Windows 10 1803 and later ship curl.exe in System32.
-const CURL: &str = if cfg!(windows) { "curl" } else { "/usr/bin/curl" };
+pub(crate) const CURL: &str = if cfg!(windows) { "curl" } else { "/usr/bin/curl" };
 
 /// update.ts `State` of the darwin flow. Not reached on macOS: `Updating` (Windows), `Overwriting` and `Cancelling`.
 #[derive(Clone, Debug, PartialEq)]
@@ -150,8 +150,17 @@ pub fn parse_feed(feed_url: &str, status: u16, body: &[u8], build: &Build) -> an
 
 /// GETs the feed through curl (redirects followed, as a GitHub `releases/latest/download` URL needs): status and body.
 pub fn fetch_feed(url: &str) -> anyhow::Result<(u16, Vec<u8>)> {
+    fetch_feed_with_headers(url, &[])
+}
+
+/// GETs `url` with `headers` through curl, the status after the body as `fetch_feed` writes it.
+pub fn fetch_feed_with_headers(url: &str, headers: &[String]) -> anyhow::Result<(u16, Vec<u8>)> {
     let mut command = Command::new(CURL);
-    command.args(["-sSL", "--max-time", "30", "-w", "\n%{http_code}", url]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command.args(["-sSL", "--max-time", "30", "-w", "\n%{http_code}"]);
+    for header in headers {
+        command.args(["-H", header]);
+    }
+    command.arg(url).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let (curl, _job) = exthost::BackgroundJob::spawn_leaf(&mut command)?;
     let output = curl.wait_with_output()?;
     if !output.status.success() {
