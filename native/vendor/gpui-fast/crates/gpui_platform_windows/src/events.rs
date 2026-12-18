@@ -567,6 +567,15 @@ impl WindowsWindowInner {
     ) -> Option<isize> {
         unsafe { SetCapture(handle) };
 
+        // A native child view (a webview) may hold the keyboard; a press on GPUI's own surface takes it back.
+        // Windows only moves the keyboard focus between a window and its children when the window asks, so without
+        // this a click into the editor left the page focused and both took the keys.
+        unsafe {
+            if GetFocus() != handle {
+                let _ = SetFocus(Some(handle));
+            }
+        }
+
         let Some(mut func) = self.state.callbacks.input.take() else {
             return Some(1);
         };

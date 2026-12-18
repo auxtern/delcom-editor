@@ -364,8 +364,11 @@ impl Workbench {
             panel.covered = !panel.has_element() && (covered || modal.as_ref().is_some_and(|modal| !panel.covers(modal)));
             match (&panel.webview, shown) {
                 (Some(webview), true) if panel.covered => webview.hide(),
-                // A page that just took the keyboard (its `did-focus` blurred GPUI) keeps it: returning it to the
-                // GPUI window would drop the click that focused a field and need a second click.
+                // A native view the user clicked owns the OS keyboard: the focus GPUI still holds is stale, so it is
+                // dropped rather than pulled back. Releasing would set the OS focus to the GPUI window, which undid the
+                // click that focused the field and left the page's field and a focused GPUI element taking keys together.
+                (Some(webview), true) if gpui_focused && !webview::DRAWN_BY_GPUI && !panel.find_focused && webview.has_keyboard() => window.blur(cx),
+                // A page that just took the keyboard (its `did-focus` blurred GPUI) keeps it.
                 (Some(webview), true) if gpui_focused && !panel.focused => webview.release_keyboard(),
                 (Some(webview), false) if panel.retain_context_when_hidden => webview.hide(),
                 (Some(_), false) => panel.webview = None,
@@ -569,7 +572,7 @@ impl Workbench {
         }
         // A panel's view may be an element (macOS), which GPUI already gave its keys; the other webviews never are.
         if event.channel == "did-keydown" && self.webview_panel_mut(&event.id).is_none() {
-            return page_keydown(&event.data, false, window, cx);
+            return page_keydown(&event.data, false, false, window, cx);
         }
         if event.id.starts_with("extension-editor-") {
             return self.handle_extension_editor_event(&event.id, &event.channel, &event.data, window, cx);
@@ -645,6 +648,12 @@ impl Workbench {
             }
             "did-keydown" => {
                 let element = panel.has_element();
+                // Who holds the OS keyboard: the page, when the user clicked into it. GPUI then must not also hold a
+                // focus, or `page_keydown`'s replay types the key into a GPUI text field as well as the page's.
+                let page_has_keyboard = !panel.find_focused && panel.webview.as_ref().is_some_and(|webview| webview.has_keyboard());
+                if page_has_keyboard && window.focused(cx).is_some() {
+                    window.blur(cx);
+                }
                 if element && panel.view_type == "vscode.markdown.editor" && self.context_keys.get("markdownEditorFocus") == Some(&Value::Bool(true))
                     && let Some(key) = keystroke(&data)
                 {
@@ -657,7 +666,7 @@ impl Workbench {
                         return;
                     }
                 }
-                page_keydown(&data, element, window, cx);
+                page_keydown(&data, element, page_has_keyboard, window, cx);
             }
             "find-focus" => {
                 panel.find_focused = data["focused"] == true;
@@ -1088,11 +1097,26 @@ fn prevented_by_host_page(data: &Value) -> bool {
 /// their view takes its keys from GPUI (`webview::page_takes_keystroke`), so this is the only way a key typed into them
 /// reaches a keybinding. An `element`'s view leaves GPUI each key its page did not prevent, and GPUI dispatches that
 /// from the element: dispatching it here too would run its binding twice (Cmd+W would close two editors).
-pub(super) fn page_keydown(data: &Value, element: bool, window: &mut Window, cx: &mut App) {
+pub(super) fn page_keydown(data: &Value, element: bool, page_has_keyboard: bool, window: &mut Window, cx: &mut App) {
+    // A character the page's own field took: replaying it into a GPUI element that is still focused would type it a
+    // second time (webview.ts `handleKeyEvent` hands the key to the keybindings, which never insert text). With no
+    // GPUI focus, the key only reaches the bindings, which is what upstream forwards it for.
+    if page_has_keyboard && plain_text_key(data) && window.focused(cx).is_some() {
+        return;
+    }
     // Deferred: the keystroke interceptors update the workbench, which the webview's event handler is updating.
     if let Some(keystroke) = keystroke(data).filter(|_| !element || prevented_by_host_page(data)) {
         window.defer(cx, move |window, cx| webview::dispatch_page_keystroke(window, keystroke, cx));
     }
+}
+
+/// Whether a forwarded `did-keydown` is a character a focused field would insert: no command modifier and a single
+/// character (a letter, a digit, a space or a symbol). A chord or a navigation key can still be a keybinding.
+fn plain_text_key(data: &Value) -> bool {
+    if data["ctrlKey"] == true || data["metaKey"] == true || data["altKey"] == true {
+        return false;
+    }
+    data["key"].as_str().is_some_and(|key| key.chars().count() == 1)
 }
 
 /// A `did-keydown` from the host page as the keystroke GPUI would have seen: index.html forwards the keys its
