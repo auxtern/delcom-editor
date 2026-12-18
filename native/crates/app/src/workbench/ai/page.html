@@ -72,10 +72,13 @@
 			/* header */
 			/* Auxiliary / AI panel header: 35px tall, 1px bottom border (style guide §5.6). */
 			header { display: flex; align-items: center; gap: 6px; min-height: 35px; padding: 0 12px; border-bottom: 1px solid var(--line); }
-			header .brand { display: flex; align-items: center; gap: 7px; margin-right: auto; min-width: 0; }
+			/* The brand gives way first, so a narrow panel shrinks the title instead of squeezing the buttons. */
+			header .brand { display: flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
 			header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 			header .name { font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 			header .badge { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+			/* Header actions carry a word, so they keep their width and never take the icon button's round box. */
+			.text-btn { flex: none; white-space: nowrap; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; }
 			/* The composer's toolbar: provider and model pickers share the row with the send button. */
 			.row select { flex: 0 1 auto; min-width: 0; max-width: 46%; padding: 3px 6px; font-size: 12.5px; }
 			.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: 999px; flex: none; }
@@ -140,8 +143,8 @@
 	<body class="{{theme}}">
 		<header>
 			<div class="brand"><span class="dot"></span><span class="name">Delcom AI</span><span class="badge" id="model-badge">—</span></div>
-			<button class="ghost icon-btn" id="clear" title="Clear the conversation">Clear</button>
-			<button class="ghost icon-btn" id="settings-toggle" title="Providers, base URLs, API keys and models">Settings</button>
+			<button class="ghost text-btn" id="clear" title="Clear the conversation" hidden>Clear</button>
+			<button class="ghost text-btn" id="settings-toggle" title="Providers, base URLs, API keys and models">Settings</button>
 		</header>
 
 		<section id="settings">
@@ -382,6 +385,12 @@
 				empty.id = "empty";
 				empty.innerHTML = `<div class="big">Ask about your code</div><div class="hint">The open file or the selection is sent as context.</div>`;
 				$("messages").appendChild(empty);
+				updateClear();
+			}
+
+			/* Clear belongs to a conversation: with only the empty state there is nothing to clear, so it stays hidden. */
+			function updateClear() {
+				$("clear").hidden = !Array.from($("messages").children).some(child => child.id !== "empty");
 			}
 
 			function addMessage(who, text) {
@@ -398,6 +407,7 @@
 				wrap.appendChild(label);
 				wrap.appendChild(body);
 				$("messages").appendChild(wrap);
+				updateClear();
 				scrollToEnd();
 				return body;
 			}
