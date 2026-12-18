@@ -34,9 +34,9 @@
 			body {
 				background: var(--bg);
 				color: var(--fg);
-				font-family: var(--vscode-font-family, system-ui, "Segoe UI", sans-serif);
-				font-size: 12.5px;
-				line-height: 1.5;
+				font-family: Consolas, "Courier New", monospace;
+				font-size: 14px;
+				line-height: 1.45;
 				display: flex;
 				flex-direction: column;
 				overflow: hidden;
@@ -97,7 +97,7 @@
 			.message.user { align-items: flex-end; }
 			.message.user .body { background: var(--accent); color: var(--accent-fg); }
 			.message.error .body { background: rgba(220, 70, 70, 0.14); border: 1px solid rgba(220, 70, 70, 0.35); }
-			.message .body code { font-family: var(--vscode-editor-font-family, Consolas, monospace); background: var(--code); border-radius: 4px; padding: 1px 4px; }
+			.message .body code { font-family: Consolas, "Courier New", monospace; background: var(--code); border-radius: 4px; padding: 1px 4px; }
 			.message .body pre { margin: 6px 0 2px; padding: 8px; border-radius: 6px; background: var(--code); overflow-x: auto; }
 			.message .body pre code { background: none; padding: 0; }
 			.empty { margin: auto; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; }
@@ -376,7 +376,12 @@
 			}, true);
 
 			window.addEventListener("message", event => {
-				const message = event.data;
+				// The host posts the message as JSON text (webviewMessages.d.ts `message: any`); it is the parsed
+				// object up after this line, so every handler below sees the same shape.
+				let message = event.data;
+				if (typeof message === "string") {
+					try { message = JSON.parse(message); } catch { return; }
+				}
 				if (!message || !message.type) return;
 				switch (message.type) {
 					case "config": {

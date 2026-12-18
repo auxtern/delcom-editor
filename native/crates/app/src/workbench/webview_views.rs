@@ -129,7 +129,7 @@ impl Workbench {
             }
             let pane = self.webview_views.panes.get_mut(id).expect("the pane of the chat view");
             pane.handle = Some(super::ai::HANDLE.to_owned());
-            let mut panel = WebviewPanel::new(super::ai::HANDLE.into(), WEBVIEW_VIEW_SCHEME.into(), PathBuf::from(id), id, name, &Value::Null, json!({}), true, None);
+            let mut panel = WebviewPanel::new(super::ai::HANDLE.into(), WEBVIEW_VIEW_SCHEME.into(), PathBuf::from(id), id, name, &Value::Null, json!({ "enableScripts": true }), true, None);
             panel.html = self.ai_view_html();
             self.webview_panels.panels.push(panel);
             return;

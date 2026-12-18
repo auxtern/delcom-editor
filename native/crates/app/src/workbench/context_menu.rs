@@ -513,11 +513,12 @@ impl Workbench {
             .text_size(px(FONT_SIZE))
             .text_color(self.foreground_or("menu.foreground"))
             .occlude()
-            // Modern UI frosted glass outside high contrast; high contrast menus have no shadow.
+            // Menus stay opaque: the frosted glass let the page behind show through and made the menu hard to
+            // read (Delcom Editor style guide §5.7: `menu.background` `#252526`, 1px border, shadow for depth).
             .when(high_contrast, |panel| panel.bg(self.color("menu.background")))
             .when(!high_contrast, |panel| {
-                // --vscode-shadow-lg blurs 12px; GPUI's blur_radius is the sigma, half the CSS blur.
-                panel.child(self.frosted_glass("menu.background", RADIUS)).shadow(vec![BoxShadow { color: rgba(0x00000024).into(), offset: point(px(0.), px(0.)), blur_radius: px(6.), spread_radius: px(0.), inset: false }])
+                // --vscode-shadow-lg: a shadow for depth over the opaque fill.
+                panel.bg(self.color("menu.background")).shadow(vec![BoxShadow { color: rgba(0x00000024).into(), offset: point(px(0.), px(0.)), blur_radius: px(16.), spread_radius: px(0.), inset: false }])
             })
             .on_modifiers_changed(cx.listener(|workbench, event: &ModifiersChangedEvent, _, cx| {
                 if let Some(menu) = workbench.context_menu.as_mut() {
