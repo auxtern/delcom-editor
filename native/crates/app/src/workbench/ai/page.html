@@ -30,6 +30,8 @@
 				--code: rgba(0, 0, 0, 0.05);
 			}
 			* { box-sizing: border-box; }
+			/* A rule that sets `display` beats the user agent's `[hidden]`, which would leave the stop button on screen. */
+			[hidden] { display: none !important; }
 			html, body { height: 100%; margin: 0; padding: 0; }
 			body {
 				background: var(--bg);
@@ -74,9 +76,21 @@
 			header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 			header .name { font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 			header .badge { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
-			.toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px 10px; }
-			.toolbar select { flex: 1; min-width: 0; padding: 5px 8px; }
-			.toolbar .icon-btn { padding: 5px 8px; color: var(--muted); }
+			/* The composer's toolbar: provider and model pickers share the row with the send button. */
+			.row select { flex: 0 1 auto; min-width: 0; max-width: 46%; padding: 3px 6px; font-size: 12.5px; }
+			.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: 999px; flex: none; }
+			.icon-btn svg { display: block; }
+			.icon-btn.primary { background: var(--accent); color: var(--accent-fg); }
+			.icon-btn.primary:hover { filter: brightness(1.08); }
+			.icon-btn.primary:disabled { opacity: 0.45; }
+			/* Skill hints, opened by `/` in the prompt: a floating list over the composer (style guide §5.7). */
+			footer { position: relative; }
+			#skills { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); max-height: 220px; overflow-y: auto; padding: 4px; border: 1px solid var(--input-border); border-radius: 8px; background: var(--menu, #252526); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+			#skills[hidden] { display: none; }
+			#skills .skill { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+			#skills .skill .cmd { color: var(--accent); }
+			#skills .skill .desc { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			#skills .skill[aria-selected="true"] { background: var(--card-hover); }
 			/* settings panel */
 			#settings { display: none; flex-direction: column; gap: 10px; padding: 10px 12px 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); max-height: 55%; overflow-y: auto; }
 			#settings.open { display: flex; }
@@ -114,7 +128,6 @@
 			footer:focus-within { border-color: var(--focus); }
 			#prompt { resize: none; min-height: 40px; max-height: 160px; padding: 0; border: none; background: transparent; }
 			#prompt:focus { border: none; }
-			footer .row .primary { min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px; }
 			footer .row { display: flex; align-items: center; gap: 6px; }
 			footer .row .grow { flex: 1; }
 			#status { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -131,12 +144,6 @@
 			<button class="ghost icon-btn" id="settings-toggle" title="Providers, base URLs, API keys and models">Settings</button>
 		</header>
 
-		<div class="toolbar">
-			<select id="model" title="Model"></select>
-			<select id="provider" title="Provider" style="max-width: 42%"></select>
-			<label class="check" title="Send the open file or the selection with the question"><input type="checkbox" id="context" checked /> code</label>
-		</div>
-
 		<section id="settings">
 			<h2>Providers</h2>
 			<div id="providers" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -152,12 +159,19 @@
 		<div id="messages"></div>
 
 		<footer>
-			<textarea id="prompt" placeholder="Ask about the code…"></textarea>
+			<div id="skills" hidden></div>
+			<textarea id="prompt" placeholder="Ask about the code…  type / for skills"></textarea>
 			<div class="row">
-				<span class="hint">Ctrl+Enter to send</span>
+				<select id="provider" title="Provider"></select>
+				<select id="model" title="Model"></select>
+				<label class="check" title="Send the open file or the selection with the question"><input type="checkbox" id="context" checked /> code</label>
 				<span class="grow"></span>
-				<button class="ghost" id="stop" disabled>Stop</button>
-				<button class="primary" id="send">Send</button>
+				<button class="icon-btn primary" id="send" title="Send (Enter)">
+					<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9" /><path d="M8.5 4.5 12 8l-3.5 3.5" /></svg>
+				</button>
+				<button class="icon-btn ghost" id="stop" title="Stop" hidden>
+					<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.6" /></svg>
+				</button>
 			</div>
 			<div id="status"></div>
 		</footer>
@@ -201,6 +215,12 @@
 			function renderPickers() {
 				const pair = activePair();
 				$("provider").innerHTML = "";
+				if (!config.providers.length) {
+					const none = document.createElement("option");
+					none.textContent = "(no provider)";
+					none.selected = true;
+					$("provider").appendChild(none);
+				}
 				config.providers.forEach(provider => {
 					const option = document.createElement("option");
 					option.value = provider.id;
@@ -210,6 +230,12 @@
 				});
 				const models = pair.provider ? pair.provider.models : [];
 				$("model").innerHTML = "";
+				if (!models.length) {
+					const none = document.createElement("option");
+					none.textContent = "(no model)";
+					none.selected = true;
+					$("model").appendChild(none);
+				}
 				models.forEach(model => {
 					const option = document.createElement("option");
 					option.value = model;
@@ -273,6 +299,82 @@
 				config.systemPrompt = $("system").value;
 			}
 
+			/* Skills offered by `/` over the composer: the hint list, its filter and its keyboard navigation. */
+			const SKILLS = [
+				{ name: "explain", desc: "Explain the open file or the selection" },
+				{ name: "fix", desc: "Find and fix the bug in this code" },
+				{ name: "test", desc: "Write tests for this code" },
+				{ name: "refactor", desc: "Refactor without changing behaviour" },
+				{ name: "review", desc: "Review the change and list the problems" },
+				{ name: "docs", desc: "Document this code" },
+				{ name: "commit", desc: "Write a commit message for the change" }
+			];
+			let skillMatches = [];
+			let skillIndex = 0;
+
+			/* The `/word` the caret sits in, with where it starts: only a word since the last space or line start. */
+			function skillToken() {
+				const prompt = $("prompt");
+				const before = prompt.value.slice(0, prompt.selectionStart);
+				const match = before.match(/(?:^|\s)\/([A-Za-z]*)$/);
+				return match ? { start: before.length - match[1].length - 1, query: match[1] } : null;
+			}
+
+			function updateSkills() {
+				const box = $("skills");
+				const token = skillToken();
+				if (!token) {
+					box.hidden = true;
+					skillMatches = [];
+					return;
+				}
+				const query = token.query.toLowerCase();
+				skillMatches = SKILLS.filter(skill => skill.name.startsWith(query));
+				if (!skillMatches.length) {
+					box.hidden = true;
+					return;
+				}
+				if (skillIndex >= skillMatches.length) skillIndex = 0;
+				box.textContent = "";
+				skillMatches.forEach((skill, index) => {
+					const row = document.createElement("div");
+					row.className = "skill";
+					row.setAttribute("aria-selected", index === skillIndex ? "true" : "false");
+					const cmd = document.createElement("span");
+					cmd.className = "cmd";
+					cmd.textContent = `/${skill.name}`;
+					const desc = document.createElement("span");
+					desc.className = "desc";
+					desc.textContent = skill.desc;
+					row.append(cmd, desc);
+					row.addEventListener("mousedown", event => {
+						event.preventDefault();
+						acceptSkill(skill);
+					});
+					box.appendChild(row);
+				});
+				box.hidden = false;
+			}
+
+			function acceptSkill(skill) {
+				const prompt = $("prompt");
+				const token = skillToken();
+				if (!skill) {
+					$("skills").hidden = true;
+					return;
+				}
+				const caret = prompt.selectionStart;
+				const head = prompt.value.slice(0, token ? token.start : caret);
+				const tail = prompt.value.slice(caret);
+				const inserted = `/${skill.name} `;
+				prompt.value = head + inserted + tail;
+				prompt.setSelectionRange(head.length + inserted.length, head.length + inserted.length);
+				$("skills").hidden = true;
+				skillMatches = [];
+				prompt.focus();
+				prompt.dispatchEvent(new Event("input", { bubbles: true }));
+			}
+
 			function showEmpty() {
 				if ($("messages").children.length) return;
 				const empty = document.createElement("div");
@@ -302,6 +404,14 @@
 
 			function scrollToEnd() { $("messages").scrollTop = $("messages").scrollHeight; }
 
+			/* One visible button: the arrow while nothing streams, the stop square while an answer does. */
+			function setStreaming(active) {
+				streaming = active;
+				$("send").hidden = active;
+				$("send").disabled = active;
+				$("stop").hidden = !active;
+			}
+
 			function send() {
 				const text = $("prompt").value.trim();
 				if (!text || streaming) return;
@@ -315,20 +425,40 @@
 				current = addMessage("assistant", "");
 				current.classList.add("typing");
 				current.innerHTML = `<span class="dot"></span><span class="dot"></span><span class="dot"></span>`;
-				streaming = true;
-				$("send").disabled = true;
-				$("stop").disabled = false;
+				setStreaming(true);
 				post("send", { text, includeContext: $("context").checked });
 			}
 
 			$("send").onclick = send;
 			$("stop").onclick = () => post("cancel");
 			$("prompt").addEventListener("keydown", event => {
-				if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+				const open = !$("skills").hidden;
+				if (open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+					event.preventDefault();
+					const step = event.key === "ArrowDown" ? 1 : -1;
+					skillIndex = (skillIndex + step + skillMatches.length) % skillMatches.length;
+					updateSkills();
+					return;
+				}
+				if (open && (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey))) {
+					event.preventDefault();
+					acceptSkill(skillMatches[skillIndex]);
+					return;
+				}
+				if (open && event.key === "Escape") {
+					event.preventDefault();
+					$("skills").hidden = true;
+					skillMatches = [];
+					return;
+				}
+				// Enter sends, Shift+Enter breaks the line.
+				if (event.key === "Enter" && !event.shiftKey) {
 					event.preventDefault();
 					send();
 				}
 			});
+			$("prompt").addEventListener("input", updateSkills);
+			$("prompt").addEventListener("click", updateSkills);
 			$("clear").onclick = () => { $("messages").innerHTML = ""; showEmpty(); };
 			$("settings-toggle").onclick = () => $("settings").classList.toggle("open");
 			$("add-provider").onclick = () => {
@@ -379,9 +509,6 @@
 				} else if (key === "a") {
 					event.preventDefault();
 					target.select();
-				} else if (key === "enter") {
-					event.preventDefault();
-					send();
 				}
 			}, true);
 
@@ -423,9 +550,7 @@
 						break;
 					}
 					case "done": {
-						streaming = false;
-						$("send").disabled = false;
-						$("stop").disabled = true;
+						setStreaming(false);
 						if (current) { current.classList.remove("typing"); }
 						$("status").textContent = message.cancelled ? "stopped" : "";
 						$("prompt").focus();
@@ -433,9 +558,7 @@
 						break;
 					}
 					case "error": {
-						streaming = false;
-						$("send").disabled = false;
-						$("stop").disabled = true;
+						setStreaming(false);
 						addMessage("error", message.text || "unknown error");
 						current = null;
 						break;
