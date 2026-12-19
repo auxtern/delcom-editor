@@ -280,6 +280,18 @@
 			@keyframes slide { 0% { left: -40%; } 100% { left: 100%; } }
 			#activity-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 			@media (prefers-reduced-motion: reduce) { #activity .bar span { animation: none; left: 30%; width: 40%; } }
+			/* The task list: one row per item, struck through and checked once it is done. */
+			#todos { margin: 6px 12px 0; padding: 8px 10px; border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-control); background: var(--delcom-surface); display: flex; flex-direction: column; gap: 3px; }
+			#todos[hidden] { display: none; }
+			#todos .head { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--delcom-gray-500); margin-bottom: 2px; }
+			#todos .todo { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; line-height: 1.4; color: var(--delcom-ink); }
+			#todos .todo .mark { flex: none; width: 14px; text-align: center; color: var(--delcom-gray-400); }
+			#todos .todo.in_progress .mark { color: var(--delcom-blue); }
+			#todos .todo.completed { color: var(--delcom-gray-400); }
+			#todos .todo.completed .text { text-decoration: line-through; }
+			#todos .todo.completed .mark { color: var(--delcom-green); }
+			.message .copy { align-self: flex-start; margin-top: 2px; opacity: 0; transition: opacity 120ms ease; }
+			.message:hover .copy, .message .copy:focus-visible { opacity: 1; }
 		</style>
 	</head>
 	<body class="{{theme}}">
@@ -291,6 +303,8 @@
 			<div id="sessions-menu" hidden></div>
 		</header>
 		<div id="session-bar"><span class="label" id="session-name"></span></div>
+		<!-- The task list of the work in flight: every item, checked off as the assistant finishes it. -->
+		<div id="todos" hidden></div>
 
 		<!-- Settings: a modal with the sections on the left and the chosen section on the right. -->
 		<div id="settings" class="modal" hidden>
@@ -790,7 +804,10 @@
 			let nextSessionId = 2;
 			const session = () => sessions[activeSession];
 			function persist() {
-				try { vscode.setState({ sessions, activeSession, nextSessionId, mode }); } catch (error) { /* state is optional */ }
+				const snapshot = { sessions, activeSession, nextSessionId, mode };
+				try { vscode.setState(snapshot); } catch (error) { /* the host state is optional */ }
+				// A copy in this origin survives a webview that is torn down and made again: the chat is user work.
+				try { localStorage.setItem("delcom-ai-state", JSON.stringify(snapshot)); } catch (error) { /* storage may be full */ }
 			}
 
 			function renderSessionBar() { $("session-name").textContent = session().name; }
@@ -832,6 +849,8 @@
 
 			function startSession() {
 				sessions.push({ id: nextSessionId++, name: "New chat", messages: [] });
+				todos = [];
+				renderTodos();
 				activeSession = sessions.length - 1;
 				current = null;
 				renderMessages();
@@ -891,10 +910,24 @@
 				body.className = "body";
 				renderBody(body, entry);
 				wrap.append(label, body);
+				addCopyButton(wrap, entry);
 				$("messages").appendChild(wrap);
 				return body;
 			}
 
+			/* A finished answer gets a Copy button: the same clipboard bridge the prompt uses. */
+			function addCopyButton(wrap, entry) {
+				if (entry.who !== "assistant" || !entry.text || wrap.querySelector(".copy")) return;
+				const copy = document.createElement("button");
+				copy.className = "ghost small copy";
+				copy.textContent = "Copy";
+				copy.onclick = () => {
+					post("copy", { text: entry.text });
+					copy.textContent = "Copied";
+					setTimeout(() => { copy.textContent = "Copy"; }, 1400);
+				};
+				wrap.appendChild(copy);
+			}
 			function pushMessage(who, text) {
 				const entry = { who, text: text || "" };
 				session().messages.push(entry);
@@ -1111,6 +1144,8 @@
 				setStreaming(true);
 				$("send").disabled = true;
 				setActivity(`Processing with ${mode}…`);
+				todos = [];
+				renderTodos();
 				// The open file or the selection always rides along: the work mode decides how it is used.
 				post("send", { text, includeContext: true, mode });
 			}
@@ -1172,6 +1207,31 @@
 			});
 			
 						/* Settings modal: open, close, and the section chosen in the sidebar. */
+			/* The task list the assistant keeps while it works: every item, and its state. */
+			let todos = [];
+			function renderTodos() {
+				const box = $("todos");
+				box.textContent = "";
+				if (!todos.length) { box.hidden = true; return; }
+				const head = document.createElement("div");
+				head.className = "head";
+				const done = todos.filter(todo => todo.status === "completed").length;
+				head.textContent = `Tasks ${done}/${todos.length}`;
+				box.appendChild(head);
+				todos.forEach(todo => {
+					const row = document.createElement("div");
+					row.className = "todo " + (todo.status || "pending");
+					const mark = document.createElement("span");
+					mark.className = "mark";
+					mark.textContent = todo.status === "completed" ? "✓" : todo.status === "in_progress" ? "▸" : "○";
+					const text = document.createElement("span");
+					text.className = "text";
+					text.textContent = todo.content || "";
+					row.append(mark, text);
+					box.appendChild(row);
+				});
+				box.hidden = false;
+			}
 			/* The activity line: what the assistant is doing right now, and nothing while it is idle. */
 			function setActivity(text) {
 				const activity = $("activity");
@@ -1279,6 +1339,18 @@
 				}
 			}, true);
 
+			// A selection of the answer copies too, over the same bridge: the page cannot reach the clipboard itself.
+			document.addEventListener("keydown", event => {
+				if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "c") return;
+				const target = event.target;
+				if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+				const selected = String(window.getSelection() || "");
+				if (selected) {
+					event.preventDefault();
+					post("copy", { text: selected });
+				}
+			});
+
 			window.addEventListener("message", event => {
 				// The host posts the message as JSON text (webviewMessages.d.ts `message: any`); it is the parsed
 				// object up after this line, so every handler below sees the same shape.
@@ -1324,6 +1396,7 @@
 						if (current) {
 							current.body.classList.remove("typing");
 							renderBody(current.body, current.entry);
+							addCopyButton(current.body.parentElement, current.entry);
 							persist();
 							// A plan answer carries the three document sections: offer to write them into `.delcom/plan/`.
 							if (mode === "plan") offerPlanDocs(current.entry.text);
@@ -1400,7 +1473,14 @@
 						measureContext();
 						break;
 					}
-					case "skills": {
+					case "todos": {
+						// The plan the assistant is following, checked off as it finishes each item.
+						todos = Array.isArray(message.todos) ? message.todos : [];
+						renderTodos();
+						const running = todos.find(todo => todo.status === "in_progress");
+						if (running) setActivity("Task: " + running.content);
+						break;
+					}					case "skills": {
 						skillList = message.skills || [];
 						renderSkills();
 						break;
@@ -1438,12 +1518,18 @@
 			});
 
 			// The conversations come back with the panel: `setState`/`getState` keep them across a reload.
+			// The conversation comes back from the host's state, else from this origin's own copy.
 			try {
-				const saved = vscode.getState && vscode.getState();
+				let saved = vscode.getState && vscode.getState();
+				if (!saved || !Array.isArray(saved.sessions) || !saved.sessions.length) {
+					const local = localStorage.getItem("delcom-ai-state");
+					if (local) saved = JSON.parse(local);
+				}
 				if (saved && Array.isArray(saved.sessions) && saved.sessions.length) {
 					sessions = saved.sessions;
 					activeSession = Math.min(saved.activeSession || 0, sessions.length - 1);
 					nextSessionId = saved.nextSessionId || sessions.length + 1;
+					if (typeof saved.mode === "string") mode = saved.mode;
 				}
 			} catch (error) { /* the state is optional */ }
 			try {

@@ -482,7 +482,12 @@ impl super::Workbench {
         let overview = root.as_deref().map(agent::project_overview).unwrap_or_default();
         let permissions = config.permissions;
         let permission_note = permissions.describe();
-        let mut messages = vec![json!({ "role": "system", "content": format!("{system}\n\n{instruction}\n\nYou are working inside a code project. Permissions:\n{permission_note}\nUse the tools to read the project instead of guessing, and cite paths.") })];
+        // Every request that needs more than one step gets a task list first, and each item is checked off as it is
+        // actually done: the page shows that list and the user watches the work progress through it.
+        let plan_note = "Every request that needs more than one step starts with `update_todos`: the plan as concrete \
+            items. Mark an item `in_progress` when you begin it and `completed` only when it is actually done, then post \
+            the whole list again. Keep one item in progress at a time. A single-step answer needs no list.";
+        let mut messages = vec![json!({ "role": "system", "content": format!("{system}\n\n{instruction}\n\nYou are working inside a code project. Permissions:\n{permission_note}\nUse the tools to read the project instead of guessing, and cite paths.\n\n{plan_note}") })];
         if !overview.is_empty() {
             messages.push(json!({ "role": "system", "content": overview }));
         }
@@ -585,6 +590,11 @@ fn auth_headers(api_key: &str) -> Vec<String> {
 fn run_agent(url: &str, api_key: &str, model: String, mut messages: Vec<Value>, root: Option<&std::path::Path>, permissions: agent::Permissions, sender: &Sender<Value>) -> anyhow::Result<()> {
     let tools = agent::tools_schema(permissions);
     let with_tools = permissions.any() && tools.as_array().is_some_and(|tools| !tools.is_empty());
+    // A turn that works on the project posts its task list before it touches anything; a model that skips it is asked
+    // once, and a turn that still refuses falls back to the list derived from the tools it calls.
+    let mut todo_posted = false;
+    let mut todo_nudged = false;
+    let mut derived: Vec<Value> = Vec::new();
     for _round in 0..8 {
         let mut body = json!({
             "model": model,
@@ -601,6 +611,16 @@ fn run_agent(url: &str, api_key: &str, model: String, mut messages: Vec<Value>, 
         if calls.is_empty() {
             return Ok(());
         }
+        // No task list yet: ask for it before the first tool runs, once.
+        let writes_todos = calls.iter().any(|call| call["name"].as_str() == Some("update_todos"));
+        if writes_todos {
+            todo_posted = true;
+        } else if !todo_posted && !todo_nudged {
+            todo_nudged = true;
+            messages.push(json!({ "role": "system", "content": "Post the task list first with `update_todos`: the steps you are about to take, each `pending`. Then do the work and post the list again with each item `in_progress` while you work on it and `completed` when it is done." }));
+            let _ = sender.send(json!({ "type": "todos", "todos": [] }));
+            continue;
+        }
         // The assistant's turn, with the calls it made, then one tool message per call.
         let calls_json: Vec<Value> = calls
             .iter()
@@ -616,6 +636,18 @@ fn run_agent(url: &str, api_key: &str, model: String, mut messages: Vec<Value>, 
                 None => "refused: no project folder is open".to_owned(),
             };
             let _ = sender.send(json!({ "type": "tool", "name": name, "arguments": arguments, "status": "done", "result": truncate_result(&result) }));
+            // The task list is the page's progress view: send it every time the assistant rewrites it.
+            if name == "update_todos" {
+                if let Ok(parsed) = serde_json::from_str::<Value>(arguments) {
+                    let _ = sender.send(json!({ "type": "todos", "todos": parsed["todos"].clone() }));
+                    todo_posted = true;
+                }
+            } else if !todo_posted {
+                // The list the assistant refused to write: the work itself, in the order it ran, so the page still
+                // shows what is being done and what is done.
+                derived.push(json!({ "content": name, "status": "completed" }));
+                let _ = sender.send(json!({ "type": "todos", "todos": derived }));
+            }
             messages.push(json!({ "role": "tool", "tool_call_id": call["id"], "content": result }));
         }
     }
