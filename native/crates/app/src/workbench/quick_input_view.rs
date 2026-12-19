@@ -136,6 +136,12 @@ impl QuickInputs {
     }
 
     /// `currentQuickInput`: the shown input.
+    /// The bounds the quick input last laid out at: what its overlay covers.
+    pub fn overlay_bounds(&self) -> Option<Bounds<Pixels>> {
+        let bounds = self.bounds.get();
+        (bounds.size.width > gpui::px(0.)).then_some(bounds)
+    }
+
     pub fn current(&self) -> Option<&QuickInput> {
         self.get(self.visible?)
     }

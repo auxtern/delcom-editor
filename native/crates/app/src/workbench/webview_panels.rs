@@ -113,6 +113,13 @@ fn unavailable_webview_message(extension: &str) -> String {
     crate::nls::localize_args("vs/workbench/api/browser/mainThreadWebviewPanels#webviewPanel.extensionUnavailable", "This view can't be restored because the extension that created it ('{0}') is not installed or enabled.", &[extension])
 }
 
+/// What the open GPUI overlay covers: nothing, the whole window, or one rectangle of it.
+enum Cover {
+    None,
+    All,
+    Rects(Vec<Bounds<Pixels>>),
+}
+
 impl Workbench {
     pub(crate) fn handle_webview_request(&mut self, method: &str, args: &[Value], window: &mut Window, cx: &mut Context<Self>) -> Outcome {
         let arg = |index: usize| args.get(index).cloned().unwrap_or(Value::Null);
@@ -335,6 +342,35 @@ impl Workbench {
         self.keybindings_editor.open || (overlay && !webview::DRAWN_BY_GPUI)
     }
 
+    /// What a GPUI overlay covers, so only the webviews it actually sits over hide: a menu opened at the File title
+    /// leaves the chat on the secondary side bar where it is.
+    fn webview_cover(&self) -> Cover {
+        if self.keybindings_editor.open || !self.dialogs.is_empty() {
+            return Cover::All;
+        }
+        if let Some(menu) = &self.context_menu {
+            // One rectangle per open level: the menu itself and each submenu, each where it was placed.
+            let rects: Vec<Bounds<Pixels>> = menu
+                .levels
+                .iter()
+                .map(|level| {
+                    let rows = level.actions.len() as f32;
+                    Bounds::new(level.origin, gpui::Size { width: gpui::px(level.width), height: gpui::px(rows * 30. + 24.) })
+                })
+                .collect();
+            if !rects.is_empty() {
+                return Cover::Rects(rects);
+            }
+        }
+        if self.quick_inputs.current().is_some() {
+            if let Some(bounds) = self.quick_inputs.overlay_bounds() {
+                return Cover::Rects(vec![bounds]);
+            }
+            return Cover::All;
+        }
+        Cover::None
+    }
+
     /// Runs each render: the active panel's webview exists, the others hide or are released, and a webview
     /// gives the keyboard back once GPUI focused one of its own elements.
     pub(super) fn update_webview_panels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -342,7 +378,10 @@ impl Workbench {
         self.sync_media_fullscreen();
         let visible_views = self.visible_webview_views();
         let visible_editors = self.visible_editor_documents();
-        let covered = self.webview_covered();
+        // Only the webviews the overlay actually sits over hide: a menu at the File title leaves the chat alone.
+        let cover = self.webview_cover();
+        // The secondary side bar keeps its page while an overlay is open: a menu must not blank the chat.
+        let secondary_bar_shown = self.is_part_visible(super::layout::Part::AuxiliaryBar);
         // The modal part covers the grid's webviews.
         let modal = self.modal_group_open().then(|| self.editors.group_tabs(crate::editor::MODAL_GROUP)).and_then(|(editors, active)| active.map(|index| &editors[index]));
         let modal = modal.map(|editor| (editor.document().scheme.clone(), editor.document().path.clone(), editor.model_id));
@@ -361,7 +400,12 @@ impl Workbench {
                 revived.push(panel.handle.clone());
             }
             // GPUI draws what it paints later over an element's view (macOS): only a native view placed over GPUI hides.
-            panel.covered = !panel.has_element() && (covered || modal.as_ref().is_some_and(|modal| !panel.covers(modal)));
+            let under_overlay = match &cover {
+                Cover::None => false,
+                Cover::All => true,
+                Cover::Rects(rects) => rects.iter().any(|rect| rect.intersects(&panel.bounds.get())),
+            };
+            panel.covered = !panel.has_element() && (under_overlay || modal.as_ref().is_some_and(|modal| !panel.covers(modal)));
             match (&panel.webview, shown) {
                 (Some(webview), true) if panel.covered => webview.hide(),
                 // A native view the user clicked owns the OS keyboard: the focus GPUI still holds is stale, so it is
@@ -370,7 +414,13 @@ impl Workbench {
                 (Some(webview), true) if gpui_focused && !webview::DRAWN_BY_GPUI && !panel.find_focused && webview.has_keyboard() => window.blur(cx),
                 // A page that just took the keyboard (its `did-focus` blurred GPUI) keeps it.
                 (Some(webview), true) if gpui_focused && !panel.focused => webview.release_keyboard(),
-                (Some(webview), false) if panel.retain_context_when_hidden => webview.hide(),
+                (Some(webview), false) if panel.retain_context_when_hidden => {
+                    // Still laid out in an open secondary side bar: the frame simply did not reach the pane, and hiding
+                    // would blank the chat for as long as a menu is open.
+                    if !(panel.scheme == WEBVIEW_VIEW_SCHEME && secondary_bar_shown) {
+                        webview.hide();
+                    }
+                }
                 (Some(_), false) => panel.webview = None,
                 _ => {}
             }
