@@ -180,9 +180,6 @@
 			#skills .skill .desc { color: var(--delcom-gray-500); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 			#skills .skill[aria-selected="true"] { background: var(--delcom-blue-soft); }
 			/* settings panel */
-			#settings { display: none; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-bottom: 1px solid var(--delcom-gray-200); max-height: 58%; overflow-y: auto; background: var(--delcom-canvas); }
-			#settings.open { display: flex; }
-			#settings h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--delcom-gray-500); margin: 0; font-weight: 600; }
 			.provider { border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-card); padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--delcom-surface); box-shadow: var(--delcom-shadow-card); }
 			.provider label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--delcom-gray-600); }
 			.provider .row { display: flex; gap: 6px; }
@@ -243,6 +240,24 @@
 			.typing .dot:nth-child(3) { animation-delay: 0.4s; }
 			@keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 			@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+			/* Settings modal: a sidebar of sections on the left, the section's content on the right. */
+			.modal { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.32); padding: 16px; }
+			.modal[hidden] { display: none; }
+			.modal-card { display: flex; width: min(720px, 100%); height: min(560px, 100%); background: var(--delcom-surface); border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-card); box-shadow: var(--delcom-shadow-float); overflow: hidden; }
+			.modal-nav { width: 168px; flex: none; padding: 14px 10px; border-right: 1px solid var(--delcom-gray-200); background: var(--delcom-canvas); display: flex; flex-direction: column; gap: 2px; }
+			.modal-title { font-size: 12px; font-weight: 600; color: var(--delcom-gray-500); padding: 2px 10px 10px; }
+			.nav-item { text-align: left; border: none; box-shadow: none; background: transparent; padding: 7px 10px; border-radius: 10px; color: var(--delcom-ink); font-size: 13px; }
+			.nav-item:hover { background: var(--delcom-gray-100); }
+			.nav-item[aria-selected="true"] { background: var(--delcom-surface); box-shadow: var(--delcom-shadow-card); font-weight: 600; }
+			.modal-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+			.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 10px; border-bottom: 1px solid var(--delcom-gray-200); }
+			.modal-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--delcom-ink); }
+			.modal-actions { display: flex; gap: 6px; align-items: center; }
+			.modal-body > section { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+			.modal-body > section[hidden] { display: none; }
+			.modal-foot { display: flex; justify-content: flex-end; padding: 10px 18px; border-top: 1px solid var(--delcom-gray-200); }
+			/* A provider folds to one row by default: its name, its model count and a chevron; opening it shows the fields. */
+			#providers { display: flex; flex-direction: column; gap: 8px; }
 		</style>
 	</head>
 	<body class="{{theme}}">
@@ -255,23 +270,47 @@
 		</header>
 		<div id="session-bar"><span class="label" id="session-name"></span></div>
 
-		<section id="settings">
-			<h2>Providers</h2>
-			<div id="providers" style="display:flex;flex-direction:column;gap:8px"></div>
-			<div class="actions">
-				<button class="ghost" id="add-provider">+ Add provider</button>
-				<button class="primary grow" id="save">Save</button>
+		<!-- Settings: a modal with the sections on the left and the chosen section on the right. -->
+		<div id="settings" class="modal" hidden>
+			<div class="modal-card" role="dialog" aria-label="Delcom AI settings">
+				<nav class="modal-nav">
+					<div class="modal-title">Settings</div>
+					<button class="nav-item" data-section="models" aria-selected="true">Models</button>
+					<button class="nav-item" data-section="skills" aria-selected="false">Skills</button>
+					<button class="nav-item" data-section="context" aria-selected="false">Context</button>
+					<button class="nav-item" data-section="permissions" aria-selected="false">Permissions</button>
+					<button class="nav-item" data-section="behaviour" aria-selected="false">Behaviour</button>
+				</nav>
+				<div class="modal-body">
+					<header class="modal-head">
+						<h2 id="settings-heading">Models</h2>
+						<div class="modal-actions">
+							<button class="primary small" id="add-provider" data-only="models">+ Add</button>
+							<button class="ghost small" id="settings-close" aria-label="Close">×</button>
+						</div>
+					</header>
+					<section data-pane="models" id="pane-models">
+						<div id="providers"></div>
+						<span class="hint">Any OpenAI-compatible server. Its base URL, key and models stay on this machine.</span>
+					</section>
+					<section data-pane="skills" id="pane-skills" hidden>
+						<div id="skills-list"></div>
+					</section>
+					<section data-pane="context" id="pane-context" hidden>
+						<label>Context window (tokens)<input type="number" id="context-window" min="1000" step="1000" placeholder="200000" /></label>
+					</section>
+					<section data-pane="permissions" id="pane-permissions" hidden>
+						<label class="check"><input type="checkbox" id="perm-read" /> Read project files</label>
+						<label class="check"><input type="checkbox" id="perm-write" /> Write project files</label>
+						<label class="check"><input type="checkbox" id="perm-execute" /> Run commands</label>
+					</section>
+					<section data-pane="behaviour" id="pane-behaviour" hidden>
+						<textarea id="system" rows="3" placeholder="System prompt"></textarea>
+					</section>
+					<footer class="modal-foot"><button class="primary" id="save">Save</button></footer>
+				</div>
 			</div>
-			<span class="hint">Any OpenAI-compatible server. Base URL e.g. <code>http://localhost:1234/v1</code>.</span>
-			<h2>Context</h2>
-			<label>Context window (tokens)<input type="number" id="context-window" min="1000" step="1000" placeholder="200000" /></label>
-			<h2>Permissions</h2>
-			<label class="check"><input type="checkbox" id="perm-read" /> Read project files</label>
-			<label class="check"><input type="checkbox" id="perm-write" /> Write project files</label>
-			<label class="check"><input type="checkbox" id="perm-execute" /> Run commands</label>
-			<h2>Behaviour</h2>
-			<textarea id="system" rows="2" placeholder="System prompt…"></textarea>
-		</section>
+		</div>
 
 		<div id="messages"></div>
 
@@ -501,7 +540,8 @@
 			}
 
 			/* A saved provider folds to one line: its name and how many models it serves. */
-			let collapsed = new Set();
+			// Every provider starts folded; `expanded` holds the ones the user opened.
+			let expanded = new Set();
 			const keyOf = (provider, index) => provider.id || `provider-${index + 1}`;
 
 			function providerCard(provider, index) {
@@ -509,7 +549,7 @@
 				card.className = "provider";
 				card.dataset.index = index;
 				const key = keyOf(provider, index);
-				const folded = collapsed.has(key);
+				const folded = !expanded.has(key);
 				const models = provider.models || [];
 
 				const summary = document.createElement("div");
@@ -526,8 +566,8 @@
 				summary.append(caret, title, count);
 				summary.onclick = () => {
 					readSettings();
-					if (collapsed.has(key)) collapsed.delete(key);
-					else collapsed.add(key);
+					if (expanded.has(key)) expanded.delete(key);
+					else expanded.add(key);
 					renderSettings();
 				};
 				card.appendChild(summary);
@@ -1092,11 +1132,30 @@
 				const menu = $("sessions-menu");
 				if (!menu.hidden && !event.target.closest("#sessions-menu") && !event.target.closest("#sessions")) menu.hidden = true;
 			});
-			$("settings-toggle").onclick = () => $("settings").classList.toggle("open");
+			
+						/* Settings modal: open, close, and the section chosen in the sidebar. */
+			function openSettings(section) {
+				const modal = $("settings");
+				if (!modal) return;
+				modal.hidden = false;
+				showSettingsSection(section || "models");
+			}
+			function closeSettings() { $("settings").hidden = true; }
+			function showSettingsSection(name) {
+				document.querySelectorAll(".nav-item").forEach(item => item.setAttribute("aria-selected", item.dataset.section === name ? "true" : "false"));
+				document.querySelectorAll("[data-pane]").forEach(pane => { pane.hidden = pane.dataset.pane !== name; });
+				const titles = { models: "Models", skills: "Skills", context: "Context", permissions: "Permissions", behaviour: "Behaviour" };
+				$("settings-heading").textContent = titles[name] || "Settings";
+				document.querySelector("[data-only]").hidden = name !== "models";
+			}
+			document.querySelectorAll(".nav-item").forEach(item => { item.onclick = () => showSettingsSection(item.dataset.section); });
+			$("settings-close").onclick = closeSettings;
+			$("settings-toggle").onclick = () => ($("settings").hidden ? openSettings("models") : closeSettings());
+			$("settings").addEventListener("mousedown", event => { if (event.target === $("settings")) closeSettings(); });
 			$("add-provider").onclick = () => {
 				readSettings();
 				const provider = { id: `provider-${config.providers.length + 1}`, title: "", apiBase: "", apiKey: "", models: [] };
-				collapsed.delete(provider.id);
+				expanded.add(provider.id);
 				config.providers.push(provider);
 				renderSettings();
 			};
@@ -1104,7 +1163,7 @@
 				readSettings();
 				post("saveConfig", { config });
 				// A saved provider folds to its name and model count.
-				collapsed = new Set(config.providers.map((provider, index) => keyOf(provider, index)));
+				expanded = new Set();
 				renderSettings();
 				$("status").textContent = "saving…";
 			};
