@@ -1279,6 +1279,9 @@ impl Workbench {
         })
         .detach();
         cx.on_app_quit(|workbench, _| {
+            // WebView2 tears down on the UI thread and can wait on its browser process: release the views before the
+            // state writes, so a busy page cannot hold the quit.
+            workbench.close_webviews_for_quit();
             workbench.store_explorer_view_state();
             workbench.store_scm_repositories_view_state();
             workbench.store_scm_view_state();

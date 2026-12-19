@@ -373,6 +373,15 @@ impl Workbench {
 
     /// Runs each render: the active panel's webview exists, the others hide or are released, and a webview
     /// gives the keyboard back once GPUI focused one of its own elements.
+    /// Drops every webview before the app quits: the pages go first, so their processes cannot stall the shutdown.
+    pub(super) fn close_webviews_for_quit(&mut self) {
+        for panel in &mut self.webview_panels.panels {
+            if let Some(webview) = panel.webview.as_mut() {
+                webview.hide();
+            }
+            panel.webview = None;
+        }
+    }
     pub(super) fn update_webview_panels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.update_webview_views(cx);
         self.sync_media_fullscreen();
