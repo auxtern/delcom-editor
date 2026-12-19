@@ -129,6 +129,42 @@
 			#session-bar .label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 			/* composer toolbar */
 			.row select { flex: 0 1 auto; min-width: 0; max-width: 46%; padding: 4px 8px; font-size: 12px; }
+			/* The mode and model are chips, not native selects: the model needs search and groups. */
+			.chip { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 52%; padding: 5px 10px; border-radius: var(--delcom-radius-pill); border: 1px solid var(--delcom-gray-200); background: var(--delcom-surface); color: var(--delcom-ink); font-size: 12px; box-shadow: var(--delcom-shadow-control); }
+			.chip.grow { flex: 1 1 auto; max-width: none; justify-content: space-between; }
+			.chip:hover { background: var(--delcom-gray-100); }
+			.chip .caret { color: var(--delcom-gray-400); font-size: 10px; flex: none; }
+			.chip > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			/* The context meter: a ring that turns amber then red as the window fills. */
+			.meter { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 6px 2px 2px; border-radius: var(--delcom-radius-pill); border: 1px solid transparent; background: transparent; box-shadow: none; color: var(--delcom-gray-500); font-size: 10.5px; }
+			.meter:hover { background: var(--delcom-gray-100); box-shadow: none; }
+			.meter svg { flex: none; }
+			#meter-ring { transition: stroke-dashoffset 200ms ease, stroke 200ms ease; }
+			.meter.warn { color: #b25000; }
+			.meter.high { color: var(--delcom-danger); }
+			/* The model picker: a popover with a search field and one group per provider. */
+			#picker { position: absolute; left: 12px; right: 12px; bottom: 118px; z-index: 6; max-height: 320px; display: flex; flex-direction: column; border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-card); background: var(--delcom-surface); box-shadow: var(--delcom-shadow-float); overflow: hidden; }
+			#picker[hidden] { display: none; }
+			#picker input { margin: 8px; width: calc(100% - 16px); flex: none; }
+			#picker .list { overflow-y: auto; padding: 0 4px 6px; }
+			#picker .group { padding: 6px 8px 2px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--delcom-gray-500); }
+			#picker .item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; cursor: pointer; font-size: 12.5px; font-family: var(--delcom-font-mono); }
+			#picker .item:hover, #picker .item[aria-selected="true"] { background: var(--delcom-blue-soft); }
+			#picker .item .tick { margin-left: auto; color: var(--delcom-blue-ink); }
+			#picker .empty { padding: 10px; color: var(--delcom-gray-500); font-size: 12px; }
+			/* The context report: totals over one row per category. */
+			#report { position: absolute; left: 12px; right: 12px; bottom: 118px; z-index: 7; max-height: 70%; overflow-y: auto; padding: 12px; border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-card); background: var(--delcom-surface); box-shadow: var(--delcom-shadow-float); }
+			#report[hidden] { display: none; }
+			#report h3 { margin: 0 0 2px; font-size: 13px; }
+			#report .total { color: var(--delcom-gray-500); font-size: 11.5px; margin-bottom: 10px; }
+			#report .bar { height: 8px; border-radius: 999px; background: var(--delcom-gray-100); overflow: hidden; display: flex; margin-bottom: 10px; }
+			#report .bar span { height: 100%; }
+			#report .rowline { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3px 0; }
+			#report .rowline .swatch { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+			#report .rowline .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			#report .rowline .num { color: var(--delcom-gray-500); font-variant-numeric: tabular-nums; }
+			#report .close { position: absolute; top: 8px; right: 8px; }
+			#report .actions { display: flex; gap: 6px; margin-top: 10px; }
 			.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: var(--delcom-radius-pill); flex: none; }
 			.icon-btn svg { display: block; }
 			.icon-btn.primary { background: var(--delcom-blue); border-color: transparent; color: #ffffff; box-shadow: var(--delcom-shadow-cta); }
@@ -159,8 +195,6 @@
 			.provider .model-row { display: flex; align-items: center; gap: 5px; }
 			.provider .model-row input { flex: 1; font-family: var(--delcom-font-mono); font-size: 12px; }
 			.hint { font-size: 11.5px; color: var(--delcom-gray-500); }
-			label.check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--delcom-gray-600); cursor: pointer; white-space: nowrap; }
-			label.check input { accent-color: var(--delcom-blue); width: 14px; height: 14px; }
 			.actions { display: flex; gap: 6px; }
 			/* messages */
 			#messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
@@ -229,6 +263,8 @@
 				<button class="primary grow" id="save">Save</button>
 			</div>
 			<span class="hint">Any OpenAI-compatible server. Base URL e.g. <code>http://localhost:1234/v1</code>.</span>
+			<h2>Context</h2>
+			<label>Context window (tokens)<input type="number" id="context-window" min="1000" step="1000" placeholder="200000" /></label>
 			<h2>Behaviour</h2>
 			<textarea id="system" rows="2" placeholder="System prompt…"></textarea>
 		</section>
@@ -239,12 +275,18 @@
 			<div id="skills" hidden></div>
 			<textarea id="prompt" placeholder="Ask about the code…  type / for skills"></textarea>
 			<div class="row">
-				<select id="provider" title="Provider"></select>
-				<select id="model" title="Model"></select>
-				<label class="check" title="Send the open file or the selection with the question"><input type="checkbox" id="context" checked /> code</label>
-				<span class="grow"></span>
-				<button class="icon-btn primary" id="send" title="Send (Enter)">
-					<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9" /><path d="M8.5 4.5 12 8l-3.5 3.5" /></svg>
+				<!-- One line: the work mode, the model (grouped by provider, with search) and the context meter. -->
+				<button class="chip" id="mode" title="What the assistant should do"><span id="mode-label">Agent</span><span class="caret">▾</span></button>
+				<button class="chip grow" id="model" title="Model"><span id="model-label">no model</span><span class="caret">▾</span></button>
+				<button class="meter" id="context-usage" title="Context usage">
+					<svg viewBox="0 0 36 36" width="26" height="26" aria-hidden="true">
+						<circle cx="18" cy="18" r="15" fill="none" stroke="var(--delcom-gray-200)" stroke-width="3" />
+						<circle id="meter-ring" cx="18" cy="18" r="15" fill="none" stroke="var(--delcom-blue)" stroke-width="3" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="94.2" transform="rotate(-90 18 18)" />
+					</svg>
+					<span id="meter-label">0%</span>
+				</button>
+				<button class="icon-btn primary" id="send" title="Send (Enter)" disabled>
+					<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.6" /><path d="M4 7.6 8 3.6l4 4" /></svg>
 				</button>
 				<button class="icon-btn ghost" id="stop" title="Stop" hidden>
 					<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.6" /></svg>
@@ -252,6 +294,9 @@
 			</div>
 			<div id="status"></div>
 		</footer>
+
+		<div id="picker" hidden></div>
+		<div id="report" hidden></div>
 
 		<script nonce="{{nonce}}">
 			const vscode = acquireVsCodeApi();
@@ -263,6 +308,150 @@
 
 			function post(type, extra) { vscode.postMessage(Object.assign({ type }, extra || {})); }
 			function providerById(id) { return config.providers.find(provider => provider.id === id); }
+
+			/* The work modes of the composer: what the assistant is asked to do with the answer. */
+			const MODES = [
+				{ id: "plan", label: "Plan", hint: "Design the architecture and split the work" },
+				{ id: "agent", label: "Agent", hint: "Implement the plan" },
+				{ id: "debug", label: "Debug", hint: "Find and fix the problem" },
+				{ id: "ask", label: "Ask", hint: "Consult and evaluate the code" }
+			];
+			let mode = "agent";
+
+			/* Context meter: the categories the Rust side counts with the model's tokenizer, and the window they fill. */
+			const CATEGORIES = [
+				{ key: "system", name: "System Prompt", color: "#0071e3" },
+				{ key: "tools", name: "Tool Definitions", color: "#34c759" },
+				{ key: "skills", name: "Skills", color: "#ff9500" },
+				{ key: "mcp", name: "MCP & Dynamic Tools", color: "#af52de" },
+				{ key: "subagents", name: "Subagent Definitions", color: "#5ac8fa" },
+				{ key: "summary", name: "Summarized Conversation", color: "#ffcc00" },
+				{ key: "conversation", name: "Conversation", color: "#ff3b30" },
+				{ key: "prompt", name: "Prompt", color: "#8e8e93" }
+			];
+			let usage = { measured: {}, total: 0, window: 200000, reported: null };
+			let measuredAt = 0;
+
+			function formatTokens(value) {
+				if (value >= 1000000) return (value / 1000000).toFixed(1) + "M";
+				if (value >= 1000) return (value / 1000).toFixed(1) + "K";
+				return String(value);
+			}
+
+			function modeChip() {
+				const entry = MODES.find(item => item.id === mode) || MODES[1];
+				$("mode-label").textContent = entry.label;
+				$("mode").title = entry.hint;
+			}
+
+			/* The conversation as the tokenizer sees it: every message, with its role. */
+			function conversationText() {
+				return session().messages.map(entry => `${entry.who}: ${entry.text}`).join("\n\n");
+			}
+
+			function skillsText() { return SKILLS.map(skill => `/${skill.name} — ${skill.desc}`).join("\n"); }
+
+			/* Asks the workbench to count every category with the model's tokenizer; the numbers come back as `usage`. */
+			function measureContext() {
+				measuredAt = Date.now();
+				post("measure", {
+					window: config.contextWindow || 200000,
+					system: (config.systemPrompt || "") + "\n" + (MODES.find(item => item.id === mode) || {}).hint,
+					tools: "",
+					skills: skillsText(),
+					mcp: "",
+					subagents: "",
+					summary: session().summary || "",
+					conversation: conversationText(),
+					prompt: $("prompt").value
+				});
+			}
+
+			function drawMeter() {
+				const window = usage.window || 200000;
+				const total = usage.total || 0;
+				const ratio = Math.min(1, total / window);
+				const ring = $("meter-ring");
+				const circumference = 2 * Math.PI * 15;
+				ring.setAttribute("stroke-dasharray", circumference.toFixed(1));
+				ring.setAttribute("stroke-dashoffset", (circumference * (1 - ratio)).toFixed(1));
+				const meter = $("context-usage");
+				const high = ratio >= 0.9;
+				const warn = ratio >= 0.7;
+				const colour = high ? "var(--delcom-danger)" : warn ? "#ff9500" : "var(--delcom-blue)";
+				ring.setAttribute("stroke", colour);
+				meter.classList.toggle("warn", warn && !high);
+				meter.classList.toggle("high", high);
+				meter.title = `Context: ${(ratio * 100).toFixed(1)}% — ${formatTokens(total)} / ${formatTokens(window)}`;
+				$("meter-label").textContent = Math.round(ratio * 100) + "%";
+			}
+
+			/* The report: a stacked bar and one line per category, from the counted numbers. */
+			function renderReport() {
+				const window = usage.window || 200000;
+				const total = usage.total || 0;
+				const report = $("report");
+				const bar = CATEGORIES.map(category => {
+					const tokens = usage.measured[category.key] || 0;
+					const share = total ? (tokens / total) * 100 : 0;
+					return share > 0 ? `<span style="width:${share.toFixed(2)}%;background:${category.color}" title="${category.name}: ${formatTokens(tokens)}"></span>` : "";
+				}).join("");
+				const lines = CATEGORIES.map(category => {
+					const tokens = usage.measured[category.key] || 0;
+					const share = total ? ((tokens / total) * 100).toFixed(1) : "0.0";
+					return `<div class="rowline"><span class="swatch" style="background:${category.color}"></span><span class="name">${category.name}</span><span class="num">${formatTokens(tokens)} · ${share}%</span></div>`;
+				}).join("");
+				report.innerHTML = `
+					<button class="ghost small close" id="report-close">×</button>
+					<h3>Context usage</h3>
+					<div class="total">${(Math.min(1, total / window) * 100).toFixed(1)}% — ${formatTokens(total)} / ${formatTokens(window)} tokens${usage.reported ? ` · provider reported ${formatTokens(usage.reported)}` : ""}</div>
+					<div class="bar">${bar}</div>
+					${lines}
+					<div class="actions">
+						<button class="ghost small" id="report-compact">Compact now</button>
+						<button class="ghost small" id="report-refresh">Refresh</button>
+					</div>`;
+				report.hidden = false;
+				$("report-close").onclick = () => { report.hidden = true; };
+				$("report-refresh").onclick = () => measureContext();
+				$("report-compact").onclick = () => compactContext(true);
+			}
+
+			/* Automatic compaction: near a full window the conversation is summarized, keeping decisions, instructions
+			   and progress, and the summary replaces it. */
+			/* A Plan answer is split into its three sections and written to `.delcom/plan/` on request. */
+			function planSections(text) {
+				const section = name => {
+					const pattern = new RegExp("##\\s*" + name + "\\s*\\n([\\s\\S]*?)(?=\\n##\\s|$)", "i");
+					const match = text.match(pattern);
+					return match ? match[1].trim() : "";
+				};
+				return { description: section("DESCRIPTION"), prd: section("PRD"), erd: section("ERD") };
+			}
+
+			function offerPlanDocs(text) {
+				const plan = planSections(text);
+				if (!plan.description && !plan.prd && !plan.erd) return;
+				const bar = document.createElement("div");
+				bar.className = "actions";
+				const save = document.createElement("button");
+				save.className = "primary small";
+				save.textContent = "Save plan to .delcom/plan";
+				save.onclick = () => { post("writeDocs", plan); save.disabled = true; };
+				bar.appendChild(save);
+				$("messages").appendChild(bar);
+				scrollToEnd();
+			}
+
+			let compacting = false;
+			function compactContext(force) {
+				const window = usage.window || 200000;
+				const ratio = (usage.total || 0) / window;
+				if (compacting || (!force && ratio < 0.9) || !session().messages.length) return;
+				compacting = true;
+				$("status").textContent = "compacting the conversation…";
+				post("compact", { text: conversationText() });
+			}
 			function activePair() {
 				const provider = providerById((config.active && config.active.provider) || "") || config.providers[0];
 				const model = (config.active && config.active.model) || (provider && provider.models[0]) || "";
@@ -291,36 +480,13 @@
 
 			function renderPickers() {
 				const pair = activePair();
-				$("provider").innerHTML = "";
-				if (!config.providers.length) {
-					const none = document.createElement("option");
-					none.textContent = "(no provider)";
-					none.selected = true;
-					$("provider").appendChild(none);
-				}
-				config.providers.forEach(provider => {
-					const option = document.createElement("option");
-					option.value = provider.id;
-					option.textContent = provider.title || provider.id || provider.apiBase || "(unnamed)";
-					option.selected = pair.provider === provider;
-					$("provider").appendChild(option);
-				});
-				const models = pair.provider ? pair.provider.models : [];
-				$("model").innerHTML = "";
-				if (!models.length) {
-					const none = document.createElement("option");
-					none.textContent = "(no model)";
-					none.selected = true;
-					$("model").appendChild(none);
-				}
-				models.forEach(model => {
-					const option = document.createElement("option");
-					option.value = model;
-					option.textContent = model;
-					option.selected = model === pair.model;
-					$("model").appendChild(option);
-				});
+				// The chip names the provider's model; the popover lists every model under its provider.
+				const provider = pair.provider ? (pair.provider.title || pair.provider.apiBase || "") : "";
+				$("model-label").textContent = pair.model ? (provider ? `${pair.model} · ${provider}` : pair.model) : "no model";
 				$("model-badge").textContent = pair.model || "no model";
+				$("context-window").value = config.contextWindow || 200000;
+				usage.window = config.contextWindow || 200000;
+				drawMeter();
 				$("status").textContent = config.providers.length
 					? (context && context.path ? (context.selection ? "context: selection" : "context: " + context.path.split(/[\\/]/).pop()) : "no open file for context")
 					: "Add a provider in Settings to start.";
@@ -453,6 +619,8 @@
 					provider.id = provider.id || provider.title || provider.apiBase || `provider-${index + 1}`;
 				});
 				config.systemPrompt = $("system").value;
+				const window = Number($("context-window").value);
+				if (window > 0) config.contextWindow = window;
 			}
 
 			/* Skills offered by `/` over the composer: the hint list, its filter and its keyboard navigation. */
@@ -537,7 +705,7 @@
 			let nextSessionId = 2;
 			const session = () => sessions[activeSession];
 			function persist() {
-				try { vscode.setState({ sessions, activeSession, nextSessionId }); } catch (error) { /* state is optional */ }
+				try { vscode.setState({ sessions, activeSession, nextSessionId, mode }); } catch (error) { /* state is optional */ }
 			}
 
 			function renderSessionBar() { $("session-name").textContent = session().name; }
@@ -741,8 +909,100 @@
 			function setStreaming(active) {
 				streaming = active;
 				$("send").hidden = active;
-				$("send").disabled = active;
+				// Nothing to send while the prompt is empty: the arrow only lights up with text in the box.
+				$("send").disabled = active || !$("prompt").value.trim();
 				$("stop").hidden = !active;
+			}
+
+			/* One popover for both chips: the mode list, or the models grouped by provider with a search field. */
+			let pickerKind = null;
+			function closePicker() { $("picker").hidden = true; pickerKind = null; }
+
+			function showModePicker() {
+				const picker = $("picker");
+				if (pickerKind === "mode" && !picker.hidden) return closePicker();
+				pickerKind = "mode";
+				picker.textContent = "";
+				const list = document.createElement("div");
+				list.className = "list";
+				MODES.forEach(entry => {
+					const item = document.createElement("div");
+					item.className = "item";
+					item.setAttribute("aria-selected", entry.id === mode ? "true" : "false");
+					const name = document.createElement("span");
+					name.textContent = entry.label;
+					const hint = document.createElement("span");
+					hint.className = "hint";
+					hint.style.marginLeft = "auto";
+					hint.textContent = entry.hint;
+					item.append(name, hint);
+					item.onclick = () => { mode = entry.id; modeChip(); closePicker(); measureContext(); persist(); };
+					list.appendChild(item);
+				});
+				picker.appendChild(list);
+				picker.hidden = false;
+			}
+
+			function showModelPicker() {
+				const picker = $("picker");
+				if (pickerKind === "model" && !picker.hidden) return closePicker();
+				pickerKind = "model";
+				picker.textContent = "";
+				const search = document.createElement("input");
+				search.type = "text";
+				search.placeholder = "Search models…";
+				const list = document.createElement("div");
+				list.className = "list";
+				const paint = () => {
+					const query = search.value.trim().toLowerCase();
+					list.textContent = "";
+					const pair = activePair();
+					let shown = 0;
+					config.providers.forEach(provider => {
+						const models = (provider.models || []).filter(model => !query || model.toLowerCase().includes(query) || (provider.title || "").toLowerCase().includes(query));
+						if (!models.length) return;
+						const group = document.createElement("div");
+						group.className = "group";
+						group.textContent = provider.title || provider.apiBase || "(unnamed provider)";
+						list.appendChild(group);
+						models.forEach(model => {
+							shown++;
+							const item = document.createElement("div");
+							item.className = "item";
+							const current = pair.provider && pair.provider.id === provider.id && pair.model === model;
+							item.setAttribute("aria-selected", current ? "true" : "false");
+							const name = document.createElement("span");
+							name.textContent = model;
+							item.appendChild(name);
+							if (current) {
+								const tick = document.createElement("span");
+								tick.className = "tick";
+								tick.textContent = "✓";
+								item.appendChild(tick);
+							}
+							item.onclick = () => {
+								config.active = { provider: provider.id, model };
+								post("saveConfig", { config });
+								renderPickers();
+								closePicker();
+								measureContext();
+							};
+							list.appendChild(item);
+						});
+					});
+					if (!shown) {
+						const empty = document.createElement("div");
+						empty.className = "empty";
+						empty.textContent = config.providers.length ? "No model matches" : "Add a provider in Settings first";
+						list.appendChild(empty);
+					}
+				};
+				search.addEventListener("input", paint);
+				search.addEventListener("keydown", event => { if (event.key === "Escape") closePicker(); });
+				picker.append(search, list);
+				paint();
+				picker.hidden = false;
+				search.focus();
 			}
 
 			function send() {
@@ -764,10 +1024,21 @@
 				current.body.classList.add("typing");
 				current.body.innerHTML = `<span class="dot"></span><span class="dot"></span><span class="dot"></span>`;
 				setStreaming(true);
-				post("send", { text, includeContext: $("context").checked });
+				$("send").disabled = true;
+				// The open file or the selection always rides along: the work mode decides how it is used.
+				post("send", { text, includeContext: true, mode });
 			}
 
 			$("send").onclick = send;
+			$("prompt").addEventListener("input", () => { $("send").disabled = !$("prompt").value.trim() || streaming; measureContextThrottled(); });
+			$("context-usage").onclick = () => { renderReport(); measureContext(); };
+			$("mode").onclick = event => { event.stopPropagation(); showModePicker(); };
+			$("model").onclick = event => { event.stopPropagation(); showModelPicker(); };
+			let measureTimer = null;
+			function measureContextThrottled() {
+				if (measureTimer) return;
+				measureTimer = setTimeout(() => { measureTimer = null; measureContext(); }, 400);
+			}
 			$("stop").onclick = () => post("cancel");
 			$("prompt").addEventListener("keydown", event => {
 				const open = !$("skills").hidden;
@@ -824,17 +1095,6 @@
 				renderSettings();
 				$("status").textContent = "saving…";
 			};
-			$("provider").onchange = () => {
-				const provider = providerById($("provider").value);
-				config.active = { provider: $("provider").value, model: (provider && provider.models[0]) || "" };
-				post("saveConfig", { config });
-				renderPickers();
-			};
-			$("model").onchange = () => {
-				config.active = { provider: $("provider").value, model: $("model").value };
-				post("saveConfig", { config });
-			};
-
 			/* Ctrl+C / Ctrl+V inside inputs: the host page prevents the browser's default edit keys and forwards
 			   them as did-keydown, and navigator.clipboard is refused in this origin, so the clipboard goes through
 			   the host: copy sends the text to write, paste asks for the text to insert. */
@@ -882,6 +1142,7 @@
 						context = message.context;
 						renderPickers();
 						renderSettings();
+						measureContext();
 						break;
 					}
 					case "models": {
@@ -909,8 +1170,11 @@
 							current.body.classList.remove("typing");
 							renderBody(current.body, current.entry);
 							persist();
+							// A plan answer carries the three document sections: offer to write them into `.delcom/plan/`.
+							if (mode === "plan") offerPlanDocs(current.entry.text);
 						}
 						$("status").textContent = message.cancelled ? "stopped" : "";
+						measureContext();
 						$("prompt").focus();
 						current = null;
 						break;
@@ -925,6 +1189,54 @@
 					case "saved":
 						$("status").textContent = "saved";
 						break;
+					case "usage": {
+						// The counted categories come from the workbench's tokenizer; the provider's own report, when it
+						// sends one, is the truth for the request that just finished.
+						if (message.measured) {
+							usage.measured = message.measured;
+							usage.total = message.total || 0;
+							usage.window = message.window || usage.window;
+						}
+						if (message.reported) usage.reported = message.reported;
+						drawMeter();
+						if (!$("report").hidden) renderReport();
+						const ratio = (usage.total || 0) / (usage.window || 200000);
+						if (ratio >= 0.9) {
+							$("status").textContent = "context almost full — compacting";
+							compactContext(false);
+						} else if (ratio >= 0.8) {
+							$("status").textContent = "context above 80%";
+						} else if (ratio >= 0.7) {
+							$("status").textContent = "context above 70%";
+						}
+						break;
+					}
+					case "compaction": {
+						compacting = false;
+						if (message.error) {
+							$("status").textContent = "compaction failed: " + message.error;
+							break;
+						}
+						// The summary replaces the conversation and keeps its place as the summarized part.
+						const summary = message.summary || "";
+						const kept = session().messages.filter(entry => entry.who === "user").slice(-1);
+						session().summary = summary;
+						session().messages = [{ who: "assistant", text: `**Context compacted.**\n\n${summary}` }, ...kept];
+						current = null;
+						renderMessages();
+						persist();
+						$("status").textContent = "context compacted";
+						measureContext();
+						break;
+					}
+					case "docs": {
+						if (message.error) {
+							$("status").textContent = message.error;
+						} else {
+							$("status").textContent = "saved " + (message.written || []).join(", ") + " in " + message.directory;
+						}
+						break;
+					}
 					case "clipboard": {
 						if (pendingPaste && !streaming) {
 							const target = pendingPaste.target;
@@ -949,6 +1261,12 @@
 					nextSessionId = saved.nextSessionId || sessions.length + 1;
 				}
 			} catch (error) { /* the state is optional */ }
+			try {
+				const saved = vscode.getState && vscode.getState();
+				if (saved && MODES.some(entry => entry.id === saved.mode)) mode = saved.mode;
+			} catch (error) { /* the state is optional */ }
+			modeChip();
+			drawMeter();
 			renderMessages();
 			renderSessionBar();
 			post("ready");

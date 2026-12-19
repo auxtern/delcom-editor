@@ -1122,6 +1122,8 @@ impl Workbench {
         workbench.register_image_carousel_commands();
         workbench.register_release_notes_commands();
         workbench.register_ai_commands();
+        // Delcom Editor opens with the secondary side bar showing, where the AI chat lives.
+        workbench.ensure_ai_bar_visible(cx);
         workbench.register_inspect_tokens_commands();
         workbench.register_word_wrap_commands();
         workbench.register_editor_commands();

@@ -77,6 +77,8 @@ pub struct Config {
     pub active: Option<Active>,
     pub autocomplete: Autocomplete,
     pub system_prompt: String,
+    /// The model's context window in tokens, which the context meter measures against.
+    pub context_window: u32,
 }
 
 impl Config {
@@ -179,6 +181,16 @@ impl super::Workbench {
         self.focus_webview_panel(HANDLE, window, cx);
     }
 
+    /// Delcom Editor opens with the chat on the right once per launch: a stored layout that hid the secondary side
+    /// bar (the reference's default) does not keep it hidden, and the user's own Hide still works afterwards.
+    pub(super) fn ensure_ai_bar_visible(&mut self, cx: &mut Context<Self>) {
+        static SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if SHOWN.swap(true, std::sync::atomic::Ordering::Relaxed) || self.is_part_visible(super::layout::Part::AuxiliaryBar) {
+            return;
+        }
+        self.set_part_hidden(super::layout::Part::AuxiliaryBar, false, cx);
+    }
+
     /// Whether the panel is the chat (webview_panels.rs routes its messages here).
     pub(super) fn is_ai_chat_panel(panel: &WebviewPanel) -> bool {
         panel.handle == HANDLE
@@ -228,6 +240,9 @@ impl super::Workbench {
                     self.push_ai_event(json!({ "type": "clipboard", "text": text }));
                 }
             }
+            Some("measure") => self.measure_context(message),
+            Some("compact") => self.start_compaction(message, cx),
+            Some("writeDocs") => self.write_plan_docs(message),
             Some("cancel") => {
                 if let Some(mut child) = CHILD.lock().unwrap().take() {
                     let _ = child.kill();
@@ -245,6 +260,95 @@ impl super::Workbench {
         value["type"] = json!("config");
         value["context"] = self.ai_context();
         self.push_ai_event(value);
+    }
+
+    /// The context meter: every category the page reports, counted with the model's tokenizer (cl100k_base), so the
+    /// numbers are the real ones rather than an estimate, plus the room the model's window has left.
+    fn measure_context(&mut self, message: &Value) {
+        let window = message["window"].as_u64().unwrap_or(200_000) as usize;
+        let categories = ["system", "tools", "skills", "mcp", "subagents", "summary", "conversation", "prompt"];
+        let mut counted = serde_json::Map::new();
+        let mut total = 0usize;
+        for category in categories {
+            let text = message[category].as_str().unwrap_or_default();
+            let tokens = match text.is_empty() {
+                true => 0,
+                false => count_tokens(text),
+            };
+            total += tokens;
+            counted.insert(category.to_owned(), json!(tokens));
+        }
+        self.push_ai_event(json!({ "type": "usage", "measured": counted, "total": total, "window": window }));
+    }
+
+    /// Automatic context compaction: one non-streaming request that keeps the decisions, the user's instructions and
+    /// the progress, so a full conversation can continue in a much smaller window.
+    fn start_compaction(&mut self, message: &Value, cx: &mut Context<Self>) {
+        let transcript = message["text"].as_str().unwrap_or_default().to_owned();
+        if transcript.trim().is_empty() {
+            return;
+        }
+        let config = CONFIG.lock().unwrap().clone();
+        let Some((provider, model)) = config.current().map(|(provider, model)| (provider.clone(), model)) else {
+            self.push_ai_event(json!({ "type": "compaction", "error": "no provider" }));
+            return;
+        };
+        let sender = self.ai_channel(cx);
+        let url = format!("{}/chat/completions", provider.api_base.trim_end_matches('/'));
+        std::thread::spawn(move || {
+            let system = "Summarize this conversation for a coding assistant that must keep working afterwards. Keep: \
+                the architecture decisions and their reasons, the user's explicit instructions and preferences, the work \
+                already done, what is in progress, and the next step. Drop small talk and repeated code. Answer in \
+                Markdown, at most 400 words.";
+            let body = json!({
+                "model": model,
+                "messages": [
+                    { "role": "system", "content": system },
+                    { "role": "user", "content": transcript },
+                ],
+                "stream": false,
+            })
+            .to_string();
+            match complete_once(&url, &provider.api_key, &body) {
+                Ok(summary) => {
+                    let _ = sender.send(json!({ "type": "compaction", "summary": summary }));
+                }
+                Err(error) => {
+                    let _ = sender.send(json!({ "type": "compaction", "error": format!("{error:#}") }));
+                }
+            }
+        });
+    }
+
+    /// Writes the plan documents the assistant produced into `<workspace>/.delcom/plan/` (DESCRIPTION.md, PRD.md,
+    /// ERD.md), so the planning modes leave their output in the repository.
+    fn write_plan_docs(&mut self, message: &Value) {
+        // The first workspace folder is where a plan belongs.
+        let Some(workspace) = self.workspace().and_then(|workspace| workspace.folders.first()).and_then(|folder| folder.local_path()) else {
+            self.push_ai_event(json!({ "type": "docs", "error": "Open a folder first" }));
+            return;
+        };
+        let directory = workspace.join(".delcom/plan");
+        if let Err(error) = std::fs::create_dir_all(&directory) {
+            self.push_ai_event(json!({ "type": "docs", "error": format!("Could not create {}. Reason: {error}", directory.display()) }));
+            return;
+        }
+        let mut written = Vec::new();
+        for (key, file) in [("description", "DESCRIPTION.md"), ("prd", "PRD.md"), ("erd", "ERD.md")] {
+            let text = message[key].as_str().unwrap_or_default();
+            if text.trim().is_empty() {
+                continue;
+            }
+            let path = directory.join(file);
+            match std::fs::write(&path, text) {
+                Ok(()) => written.push(file),
+                Err(error) => {
+                    self.push_ai_event(json!({ "type": "docs", "error": format!("Could not write {file}: {error}") }));
+                    return;
+                }
+            }
+        }
+        self.push_ai_event(json!({ "type": "docs", "written": written, "directory": directory.to_string_lossy() }));
     }
 
     fn push_ai_event(&mut self, event: Value) {
@@ -321,7 +425,21 @@ impl super::Workbench {
         } else {
             config.system_prompt.clone()
         };
-        let mut messages = vec![json!({ "role": "system", "content": system })];
+        // The work mode the composer selected: it decides what the assistant is asked to do with its answer.
+        let mode = message["mode"].as_str().unwrap_or("agent");
+        let instruction = match mode {
+            "plan" => "Mode: PLAN. Design before code. Answer with three Markdown sections titled `## DESCRIPTION`, \
+                       `## PRD` and `## ERD`: what the change is and why, the product requirements, and the data model \
+                       (an ERD in a ```mermaid erDiagram block). The editor writes these sections to `.delcom/plan/` \
+                       as DESCRIPTION.md, PRD.md and ERD.md. Do not write the implementation yet.",
+            "debug" => "Mode: DEBUG. Find the cause before changing anything: name the failing behaviour, the smallest \
+                        reproduction, the suspect code with its file, the fix, and how to verify it.",
+            "ask" => "Mode: ASK. Consult only: explain and evaluate the code, its trade-offs and the risks. Propose \
+                      changes but do not assume they are applied.",
+            _ => "Mode: AGENT. Implement the request: give the concrete changes as complete, applicable code with the \
+                  file each belongs to, then the command that proves the change works.",
+        };
+        let mut messages = vec![json!({ "role": "system", "content": format!("{system}\n\n{instruction}") })];
         if include_context {
             let context = self.ai_context();
             let text = context["text"].as_str().unwrap_or_default();
@@ -336,7 +454,9 @@ impl super::Workbench {
             }
         }
         messages.push(json!({ "role": "user", "content": prompt }));
-        let body = json!({ "model": model, "messages": messages, "stream": true }).to_string();
+        // `stream_options.include_usage` makes the provider report the request's real token counts, which the context
+        // meter shows instead of an estimate.
+        let body = json!({ "model": model, "messages": messages, "stream": true, "stream_options": { "include_usage": true } }).to_string();
         let url = format!("{}/chat/completions", provider.api_base.trim_end_matches('/'));
         let sender = self.ai_channel(cx);
         if let Some(mut previous) = CHILD.lock().unwrap().take() {
@@ -352,6 +472,37 @@ impl super::Workbench {
 }
 
 /// `GET {apiBase}/models`: the ids the provider serves.
+fn count_tokens(text: &str) -> usize {
+    static ENCODER: LazyLock<Option<tiktoken_rs::CoreBPE>> = LazyLock::new(|| tiktoken_rs::cl100k_base().ok());
+    match &*ENCODER {
+        Some(encoder) => encoder.encode_ordinary(text).len(),
+        // Without the encoding table the word count is the closest honest number left.
+        None => text.split_whitespace().count(),
+    }
+}
+
+/// One non-streaming completion, for compaction: the provider's answer text.
+fn complete_once(url: &str, api_key: &str, body: &str) -> anyhow::Result<String> {
+    let mut command = Command::new(crate::update::CURL);
+    command.args(["-sS", "--max-time", &REQUEST_TIMEOUT_SECS.to_string(), "-X", "POST", url]);
+    command.args(["-H", "Content-Type: application/json", "-H", "Accept: application/json"]);
+    for header in auth_headers(api_key) {
+        command.args(["-H", &header]);
+    }
+    command.args(["--data-binary", "@-", "-w", "\n%{http_code}"]);
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = command.spawn()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(body.as_bytes())?;
+    }
+    let output = child.wait_with_output()?;
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    let (payload, status) = text.rsplit_once('\n').unwrap_or((&text, "0"));
+    anyhow::ensure!(status.trim() == "200", "HTTP {}: {payload}", status.trim());
+    let value: Value = serde_json::from_str(payload)?;
+    Ok(value["choices"].get(0).and_then(|choice| choice["message"]["content"].as_str()).unwrap_or_default().to_owned())
+}
+
 fn list_models(config: &Config, provider_id: &str) -> Value {
     let Some(provider) = config.provider(provider_id) else {
         return json!({ "type": "error", "text": "Unknown provider" });
@@ -420,6 +571,11 @@ fn stream_completion(url: &str, api_key: &str, body: &str, sender: &Sender<Value
             return Ok(());
         }
         let choice = chunk["choices"].get(0).cloned().unwrap_or_default();
+        // An OpenAI-compatible stream reports the request's own token counts on its last chunk
+        // (`stream_options: {include_usage: true}`): those numbers are the provider's, not an estimate.
+        if let Some(usage) = chunk.get("usage").filter(|usage| usage.is_object()) {
+            let _ = sender.send(json!({ "type": "usage", "prompt": usage["prompt_tokens"], "completion": usage["completion_tokens"], "total": usage["total_tokens"] }));
+        }
         let delta = choice["delta"]["content"].as_str().or_else(|| choice["text"].as_str()).unwrap_or_default();
         if delta.is_empty() {
             continue;

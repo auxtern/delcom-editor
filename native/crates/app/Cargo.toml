@@ -48,6 +48,7 @@ textmate = { path = "../textmate" }
 treesitter = { path = "../treesitter" }
 image = { version = "0.25", default-features = false, features = ["png"] }
 url = "2"
+tiktoken-rs = "0.12"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
