@@ -1,0 +1,30 @@
+{
+	"name": "delcom-theme",
+	"displayName": "Delcom Theme",
+	"description": "Delcom Light and Delcom Dark: the Delcom Design System palette, inspired by Apple's Human Interface Guidelines, for Delcom Editor.",
+	"version": "1.1.0",
+	"publisher": "delcom",
+	"license": "Apache-2.0",
+	"engines": {
+		"vscode": "^1.148.0"
+	},
+	"categories": [
+		"Themes"
+	],
+	"contributes": {
+		"themes": [
+			{
+				"id": "Delcom Light",
+				"label": "Delcom Light",
+				"uiTheme": "vs",
+				"path": "./themes/delcom-light.json"
+			},
+			{
+				"id": "Delcom Dark",
+				"label": "Delcom Dark",
+				"uiTheme": "vs-dark",
+				"path": "./themes/delcom-dark.json"
+			}
+		]
+	}
+}

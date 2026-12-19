@@ -81,6 +81,30 @@ impl Workbench {
             workbench.hide_side_bar(window, cx);
             Outcome::done()
         });
+        // The window's zoom (windowActions.ts `ZoomInAction`, `ZoomOutAction`, `ZoomResetAction`): this port draws in
+        // absolute pixels, so the zoom reaches the editor's and the terminal's text rather than every panel, and the
+        // level is kept in `window.zoomLevel` like the reference.
+        for (id, delta) in [("workbench.action.zoomIn", 1.0_f32), ("workbench.action.zoomOut", -1.0)] {
+            self.commands.register(id, move |workbench, _, window, cx| {
+                let level = (workbench.editor_zoom.level() + delta).clamp(-5., 20.);
+                workbench.editor_zoom.set_level(level);
+                workbench.update_setting("window.zoomLevel", json!(f64::from(level)));
+                let terminal_delta = f64::from(delta);
+                let size = workbench.setting("terminal.integrated.fontSize").as_f64().unwrap_or(12.);
+                workbench.update_setting("terminal.integrated.fontSize", json!((size + terminal_delta).clamp(6., 100.)));
+                window.refresh();
+                cx.notify();
+                Outcome::done()
+            });
+        }
+        self.commands.register("workbench.action.zoomReset", |workbench, _, window, cx| {
+            workbench.editor_zoom.set_level(0.);
+            workbench.update_setting("window.zoomLevel", json!(0));
+            workbench.update_setting("terminal.integrated.fontSize", json!(12.));
+            window.refresh();
+            cx.notify();
+            Outcome::done()
+        });
         self.register_panel_actions();
         for (command, location) in [
             ("workbench.action.activityBarLocation.default", "default"),

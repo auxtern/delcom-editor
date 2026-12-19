@@ -131,7 +131,8 @@ const STATUS_BAR_HEIGHT: f32 = 22.;
 const MOUSE_OUT_DELAY: Duration = Duration::from_millis(200);
 /// `.with-pointer` has 3px corners; roundedCorners.css gives other hovers cornerRadius.large.
 const POINTER_RADIUS: f32 = 3.;
-const RADIUS: f32 = 8.;
+/// Delcom: a floating card is 12px at the corners.
+const RADIUS: f32 = 12.;
 /// The `ScrollableElement` of a hover cut to its maximum height.
 pub(super) const HOVER_CONTENTS: &str = "workbench-hover-contents";
 

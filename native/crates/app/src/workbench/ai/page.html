@@ -3,149 +3,223 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'nonce-{{nonce}}'; script-src 'nonce-{{nonce}}';" />
-		<style nonce="{{nonce}}">
+				<style nonce="{{nonce}}">
+			/* Delcom Design System (DELCOM_STYLE_GUIDE.md): canvas #f5f5f7, surface #ffffff, ink #1d1d1f,
+			   System Blue #0071e3, control radius 12px, card radius 16px, soft shadows. The panel is Delcom's own
+			   surface, so it keeps the light palette under any editor theme. */
 			:root {
-				--bg: var(--vscode-sideBar-background, #181818);
-				--fg: var(--vscode-sideBar-foreground, #d4d4d4);
-				--muted: rgba(212, 212, 212, 0.55);
-				--line: rgba(255, 255, 255, 0.08);
-				--card: rgba(255, 255, 255, 0.045);
-				--card-hover: rgba(255, 255, 255, 0.08);
-				--accent: var(--vscode-button-background, #4f8cff);
-				--accent-fg: var(--vscode-button-foreground, #ffffff);
-				--input: var(--vscode-input-background, #252526);
-				--input-border: rgba(255, 255, 255, 0.12);
-				--focus: var(--vscode-focusBorder, #4f8cff);
-				--code: rgba(255, 255, 255, 0.06);
+				--delcom-canvas: #f5f5f7;
+				--delcom-surface: #ffffff;
+				--delcom-ink: #1d1d1f;
+				--delcom-gray-100: #ececf0;
+				--delcom-gray-200: #e2e2e7;
+				--delcom-gray-300: #d2d2d7;
+				--delcom-gray-400: #86868b;
+				--delcom-gray-500: #6e6e73;
+				--delcom-gray-600: #515154;
+				--delcom-blue: #0071e3;
+				--delcom-blue-hover: #0077ed;
+				--delcom-blue-ink: #0062c4;
+				--delcom-blue-soft: #f0f7ff;
+				--delcom-blue-border: #b8dcff;
+				--delcom-danger: #e11d48;
+				--delcom-green: #34c759;
+				--delcom-radius-control: 12px;
+				--delcom-radius-card: 16px;
+				--delcom-radius-pill: 9999px;
+				--delcom-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.03);
+				--delcom-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
+				--delcom-shadow-cta: 0 1px 2px rgba(0, 113, 227, 0.28);
+				--delcom-shadow-float: 0 24px 64px rgba(0, 0, 0, 0.18);
+				--delcom-focus-ring: 0 0 0 3px rgba(0, 113, 227, 0.16);
+				--delcom-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+				--delcom-font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
 			}
-			body.light {
-				--bg: var(--vscode-sideBar-background, #f7f7f8);
-				--fg: var(--vscode-sideBar-foreground, #1f1f1f);
-				--muted: rgba(31, 31, 31, 0.55);
-				--line: rgba(0, 0, 0, 0.08);
-				--card: rgba(0, 0, 0, 0.04);
-				--card-hover: rgba(0, 0, 0, 0.07);
-				--input: #ffffff;
-				--input-border: rgba(0, 0, 0, 0.14);
-				--code: rgba(0, 0, 0, 0.05);
+			/* Delcom Dark: the macOS/iOS dark system palette. The panel keeps its own scheme, so the chat is readable
+			   whichever editor theme is active. */
+			body.dark {
+				--delcom-canvas: #000000;
+				--delcom-surface: #1c1c1e;
+				--delcom-ink: #f5f5f7;
+				--delcom-gray-100: #2c2c2e;
+				--delcom-gray-200: #3a3a3c;
+				--delcom-gray-300: #48484a;
+				--delcom-gray-400: #8e8e93;
+				--delcom-gray-500: #98989d;
+				--delcom-gray-600: #c7c7cc;
+				--delcom-blue: #0a84ff;
+				--delcom-blue-hover: #409cff;
+				--delcom-blue-ink: #64b5ff;
+				--delcom-blue-soft: rgba(10, 132, 255, 0.12);
+				--delcom-blue-border: rgba(10, 132, 255, 0.35);
+				--delcom-danger: #ff453a;
+				--delcom-green: #30d158;
+				--delcom-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.4);
+				--delcom-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.5);
+				--delcom-shadow-cta: 0 1px 2px rgba(10, 132, 255, 0.35);
+				--delcom-shadow-float: 0 24px 64px rgba(0, 0, 0, 0.6);
+				--delcom-focus-ring: 0 0 0 3px rgba(10, 132, 255, 0.25);
 			}
 			* { box-sizing: border-box; }
 			/* A rule that sets `display` beats the user agent's `[hidden]`, which would leave the stop button on screen. */
 			[hidden] { display: none !important; }
 			html, body { height: 100%; margin: 0; padding: 0; }
 			body {
-				background: var(--bg);
-				color: var(--fg);
-				font-family: Consolas, "Courier New", monospace;
-				font-size: 14px;
-				line-height: 1.45;
+				background: var(--delcom-canvas);
+				color: var(--delcom-ink);
+				font-family: var(--delcom-font-sans);
+				font-size: 13px;
+				line-height: 1.5;
+				-webkit-font-smoothing: antialiased;
 				display: flex;
 				flex-direction: column;
 				overflow: hidden;
 			}
+			/* Controls: white surface, System Gray 3 border, 12px corners, the blue focus ring. */
 			button {
 				font: inherit;
+				color: var(--delcom-ink);
+				background: var(--delcom-surface);
+				border: 1px solid var(--delcom-gray-200);
+				border-radius: var(--delcom-radius-control);
+				padding: 5px 12px;
 				cursor: pointer;
-				border-radius: 6px;
-				border: 1px solid transparent;
-				padding: 5px 10px;
-				background: transparent;
-				color: var(--fg);
-				transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+				box-shadow: var(--delcom-shadow-control);
+				transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 			}
-			button:hover { background: var(--card-hover); }
-			button.primary { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
-			button.primary:hover { filter: brightness(1.08); }
-			button.ghost { color: var(--muted); }
-			button:disabled { opacity: 0.45; cursor: default; }
+			button:hover { background: var(--delcom-gray-100); }
+			button:focus-visible { outline: none; border-color: var(--delcom-blue); box-shadow: var(--delcom-focus-ring); }
+			button.primary { background: var(--delcom-blue); border-color: transparent; color: #ffffff; box-shadow: var(--delcom-shadow-cta); }
+			button.primary:hover { background: var(--delcom-blue-hover); }
+			button.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--delcom-gray-600); }
+			button.ghost:hover { background: var(--delcom-gray-100); color: var(--delcom-ink); }
+			button:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+			button.small { flex: none; padding: 3px 10px; font-size: 12px; }
 			select, input[type="text"], input[type="password"], textarea {
 				font: inherit;
-				color: var(--fg);
-				background: var(--input);
-				border: 1px solid var(--input-border);
-				border-radius: 6px;
-				padding: 6px 8px;
+				color: var(--delcom-ink);
+				background: var(--delcom-surface);
+				border: 1px solid var(--delcom-gray-300);
+				border-radius: var(--delcom-radius-control);
+				padding: 6px 10px;
 				outline: none;
 				width: 100%;
+				transition: border-color 120ms ease, box-shadow 120ms ease;
 			}
-			select:focus, input:focus, textarea:focus { border-color: var(--focus); }
+			select:focus, input:focus, textarea:focus { border-color: var(--delcom-blue); box-shadow: var(--delcom-focus-ring); }
+			::placeholder { color: var(--delcom-gray-400); }
 			/* header */
-			/* Auxiliary / AI panel header: 35px tall, 1px bottom border (style guide §5.6). */
-			header { display: flex; align-items: center; gap: 6px; min-height: 35px; padding: 0 12px; border-bottom: 1px solid var(--line); }
-			/* The brand gives way first, so a narrow panel shrinks the title instead of squeezing the buttons. */
-			header .brand { display: flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
-			header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
-			header .name { font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			header .badge { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+			header { position: relative; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-bottom: 1px solid var(--delcom-gray-200); }
+			header .brand { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+			header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--delcom-blue); flex: none; }
+			header .name { font-weight: 600; font-size: 13.5px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			header .badge { font-size: 11px; color: var(--delcom-gray-500); background: var(--delcom-gray-100); border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-pill); padding: 1px 9px; white-space: nowrap; }
 			/* Header actions carry a word, so they keep their width and never take the icon button's round box. */
-			.text-btn { flex: none; white-space: nowrap; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; }
-			/* The composer's toolbar: provider and model pickers share the row with the send button. */
-			.row select { flex: 0 1 auto; min-width: 0; max-width: 46%; padding: 3px 6px; font-size: 12.5px; }
-			.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: 999px; flex: none; }
+			.text-btn { flex: none; white-space: nowrap; padding: 5px 10px; border-radius: 10px; font-size: 12.5px; }
+			#sessions-menu { position: absolute; top: 100%; right: 12px; z-index: 5; min-width: 240px; max-width: calc(100% - 24px); max-height: 280px; overflow-y: auto; margin-top: 4px; padding: 4px; border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-card); background: var(--delcom-surface); box-shadow: var(--delcom-shadow-float); }
+			#sessions-menu .item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; cursor: pointer; }
+			#sessions-menu .item:hover { background: var(--delcom-gray-100); }
+			#sessions-menu .item[aria-current="true"] { background: var(--delcom-blue-soft); }
+			#sessions-menu .item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			#sessions-menu .item .count { color: var(--delcom-gray-400); font-size: 11px; flex: none; }
+			#sessions-menu .item .del { flex: none; border: none; background: none; box-shadow: none; color: var(--delcom-gray-400); padding: 0 4px; cursor: pointer; font: inherit; }
+			#sessions-menu .item .del:hover { color: var(--delcom-danger); background: none; }
+			#sessions-menu .sep { height: 1px; margin: 4px 8px; background: var(--delcom-gray-200); }
+			#session-bar { padding: 8px 14px 0; color: var(--delcom-gray-500); font-size: 11.5px; overflow: hidden; }
+			#session-bar .label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			/* composer toolbar */
+			.row select { flex: 0 1 auto; min-width: 0; max-width: 46%; padding: 4px 8px; font-size: 12px; }
+			.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: var(--delcom-radius-pill); flex: none; }
 			.icon-btn svg { display: block; }
-			.icon-btn.primary { background: var(--accent); color: var(--accent-fg); }
-			.icon-btn.primary:hover { filter: brightness(1.08); }
-			.icon-btn.primary:disabled { opacity: 0.45; }
-			/* Skill hints, opened by `/` in the prompt: a floating list over the composer (style guide §5.7). */
+			.icon-btn.primary { background: var(--delcom-blue); border-color: transparent; color: #ffffff; box-shadow: var(--delcom-shadow-cta); }
+			.icon-btn.primary:hover { background: var(--delcom-blue-hover); }
+			.icon-btn.primary:disabled { opacity: 0.4; }
+			.icon-btn.ghost { color: var(--delcom-gray-600); }
+			/* skills list */
 			footer { position: relative; }
-			#skills { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); max-height: 220px; overflow-y: auto; padding: 4px; border: 1px solid var(--input-border); border-radius: 8px; background: var(--menu, #252526); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+			#skills { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); max-height: 240px; overflow-y: auto; padding: 4px; border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-card); background: var(--delcom-surface); box-shadow: var(--delcom-shadow-float); }
 			#skills[hidden] { display: none; }
-			#skills .skill { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
-			#skills .skill .cmd { color: var(--accent); }
-			#skills .skill .desc { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-			#skills .skill[aria-selected="true"] { background: var(--card-hover); }
+			#skills .skill { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px; border-radius: 10px; cursor: pointer; }
+			#skills .skill .cmd { color: var(--delcom-blue-ink); font-family: var(--delcom-font-mono); font-size: 12px; }
+			#skills .skill .desc { color: var(--delcom-gray-500); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			#skills .skill[aria-selected="true"] { background: var(--delcom-blue-soft); }
 			/* settings panel */
-			#settings { display: none; flex-direction: column; gap: 10px; padding: 10px 12px 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); max-height: 55%; overflow-y: auto; }
+			#settings { display: none; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-bottom: 1px solid var(--delcom-gray-200); max-height: 58%; overflow-y: auto; background: var(--delcom-canvas); }
 			#settings.open { display: flex; }
-			#settings h2 { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; font-weight: 600; }
-			.provider { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--card); }
-			.provider label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+			#settings h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--delcom-gray-500); margin: 0; font-weight: 600; }
+			.provider { border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-card); padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--delcom-surface); box-shadow: var(--delcom-shadow-card); }
+			.provider label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--delcom-gray-600); }
 			.provider .row { display: flex; gap: 6px; }
 			.provider .row button { flex: 1; }
-			.hint { font-size: 11px; color: var(--muted); }
-			label.check { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); cursor: pointer; }
-			label.check input { accent-color: var(--accent); }
+			.provider .summary { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+			.provider .summary .caret { color: var(--delcom-gray-400); flex: none; }
+			.provider .summary .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+			.provider .summary .count { color: var(--delcom-gray-500); font-size: 11.5px; flex: none; background: var(--delcom-gray-100); border-radius: var(--delcom-radius-pill); padding: 1px 8px; }
+			.provider .model-rows { display: flex; flex-direction: column; gap: 5px; }
+			.provider .model-row { display: flex; align-items: center; gap: 5px; }
+			.provider .model-row input { flex: 1; font-family: var(--delcom-font-mono); font-size: 12px; }
+			.hint { font-size: 11.5px; color: var(--delcom-gray-500); }
+			label.check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--delcom-gray-600); cursor: pointer; white-space: nowrap; }
+			label.check input { accent-color: var(--delcom-blue); width: 14px; height: 14px; }
 			.actions { display: flex; gap: 6px; }
 			/* messages */
-			/* Message stream: px 14px, py 12px, 14px between messages (style guide §5.6). */
-			#messages { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 14px; }
-			.message { display: flex; flex-direction: column; gap: 3px; animation: fade 140ms ease; }
+			#messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+			.message { display: flex; flex-direction: column; gap: 4px; animation: fade 140ms ease; }
 			@keyframes fade { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
-			.message .who { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
-			/* Assistant prose sits on the panel itself; a user prompt is a bordered card on `#252526`. */
-			.message .body { white-space: pre-wrap; word-break: break-word; }
-			.message.user .body,
-			.message.error .body { border-radius: 8px; padding: 8px 12px; }
+			.message .who { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--delcom-gray-400); }
+			.message .body { white-space: pre-wrap; word-break: break-word; color: var(--delcom-ink); }
 			.message.user { align-items: flex-end; }
-			.message.user .body { background: var(--input); border: 1px solid var(--line); }
-			.message.error .body { background: rgba(220, 70, 70, 0.14); border: 1px solid rgba(220, 70, 70, 0.35); }
-			/* Inline code pill and embedded code card (style guide §5.6). */
-			.message .body code { font-family: Consolas, "Courier New", monospace; background: var(--code); border-radius: 4px; padding: 1px 5px; }
-			.message .body pre { margin: 6px 0 2px; padding: 10px; font-size: 12.5px; line-height: 1.45; border: 1px solid var(--line); border-radius: 6px; background: var(--code); overflow-x: auto; }
-			.message .body pre code { background: none; padding: 0; }
-			.empty { margin: auto; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; }
-			.empty .big { font-size: 13px; color: var(--fg); font-weight: 600; }
+			.message.user .body,
+			.message.error .body { border-radius: var(--delcom-radius-card); padding: 9px 13px; }
+			.message.user .body { background: var(--delcom-surface); border: 1px solid var(--delcom-gray-200); box-shadow: var(--delcom-shadow-card); }
+			.message.error .body { background: #fff1f3; border: 1px solid #f7c9d3; color: #9f1239; }
+			body.dark .message.error .body { background: rgba(255, 69, 58, 0.12); border-color: rgba(255, 69, 58, 0.35); color: #ffb4ae; }
+			/* markdown blocks */
+			.message .body p { margin: 0 0 8px; }
+			.message .body h1, .message .body h2, .message .body h3, .message .body h4 { margin: 12px 0 6px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; color: var(--delcom-ink); }
+			.message .body h1 { font-size: 18px; }
+			.message .body h2 { font-size: 16px; }
+			.message .body h3 { font-size: 14px; }
+			.message .body ul, .message .body ol { margin: 0 0 8px; padding-left: 20px; }
+			.message .body li { margin: 2px 0; }
+			.message .body blockquote { margin: 0 0 8px; padding: 4px 12px; border-left: 3px solid var(--delcom-gray-300); color: var(--delcom-gray-600); }
+			.message .body a { color: var(--delcom-blue); text-decoration: none; }
+			.message .body a:hover { text-decoration: underline; }
+			.message .body hr { border: none; border-top: 1px solid var(--delcom-gray-200); margin: 12px 0; }
+			.message .body table { border-collapse: collapse; margin: 8px 0; font-size: 12px; }
+			.message .body th, .message .body td { border: 1px solid var(--delcom-gray-200); padding: 5px 10px; text-align: left; }
+			.message .body th { background: var(--delcom-canvas); font-weight: 600; }
+			.message .body code { font-family: var(--delcom-font-mono); font-size: 12.5px; background: var(--delcom-canvas); border: 1px solid var(--delcom-gray-200); border-radius: 6px; padding: 1px 5px; }
+			.message .body pre { margin: 8px 0; padding: 12px; border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-control); background: var(--delcom-canvas); overflow-x: auto; }
+			.message .body pre code { background: none; border: none; padding: 0; font-size: 12.5px; line-height: 1.5; }
+			.message .body > :first-child { margin-top: 0; }
+			.message .body > :last-child { margin-bottom: 0; }
+			.empty { margin: auto; text-align: center; color: var(--delcom-gray-500); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px; border: 1px dashed var(--delcom-gray-300); border-radius: var(--delcom-radius-card); }
+			.empty .big { font-size: 14px; color: var(--delcom-ink); font-weight: 600; }
 			/* composer */
-			/* Pinned composer box: m 10px, rounded 10px, 1px border that turns into the focus color (style guide §5.6). */
-			footer { margin: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--input-border); border-radius: 10px; background: var(--input); }
-			footer:focus-within { border-color: var(--focus); }
-			#prompt { resize: none; min-height: 40px; max-height: 160px; padding: 0; border: none; background: transparent; }
-			#prompt:focus { border: none; }
+			footer { margin: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--delcom-gray-300); border-radius: var(--delcom-radius-card); background: var(--delcom-surface); box-shadow: var(--delcom-shadow-card); }
+			footer:focus-within { border-color: var(--delcom-blue); box-shadow: var(--delcom-focus-ring); }
+			#prompt { resize: none; min-height: 44px; max-height: 180px; padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none; font-family: var(--delcom-font-mono); font-size: 14px; line-height: 1.5; }
+			#prompt:focus { border: none; box-shadow: none; }
 			footer .row { display: flex; align-items: center; gap: 6px; }
 			footer .row .grow { flex: 1; }
-			#status { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-			.typing .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); margin-right: 3px; animation: blink 1s infinite; }
+			#status { font-size: 11px; color: var(--delcom-gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.typing .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--delcom-gray-400); margin-right: 4px; animation: blink 1s infinite; }
 			.typing .dot:nth-child(2) { animation-delay: 0.2s; }
 			.typing .dot:nth-child(3) { animation-delay: 0.4s; }
 			@keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+			@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 		</style>
 	</head>
 	<body class="{{theme}}">
 		<header>
 			<div class="brand"><span class="dot"></span><span class="name">Delcom AI</span><span class="badge" id="model-badge">—</span></div>
+			<button class="ghost text-btn" id="sessions" title="Conversations">Sessions</button>
 			<button class="ghost text-btn" id="clear" title="Clear the conversation" hidden>Clear</button>
 			<button class="ghost text-btn" id="settings-toggle" title="Providers, base URLs, API keys and models">Settings</button>
+			<div id="sessions-menu" hidden></div>
 		</header>
+		<div id="session-bar"><span class="label" id="session-name"></span></div>
 
 		<section id="settings">
 			<h2>Providers</h2>
@@ -252,39 +326,115 @@
 					: "Add a provider in Settings to start.";
 			}
 
+			/* A saved provider folds to one line: its name and how many models it serves. */
+			let collapsed = new Set();
+			const keyOf = (provider, index) => provider.id || `provider-${index + 1}`;
+
+			function providerCard(provider, index) {
+				const card = document.createElement("div");
+				card.className = "provider";
+				card.dataset.index = index;
+				const key = keyOf(provider, index);
+				const folded = collapsed.has(key);
+				const models = provider.models || [];
+
+				const summary = document.createElement("div");
+				summary.className = "summary";
+				const caret = document.createElement("span");
+				caret.className = "caret";
+				caret.textContent = folded ? "▸" : "▾";
+				const title = document.createElement("span");
+				title.className = "title";
+				title.textContent = provider.title || provider.apiBase || "(unnamed provider)";
+				const count = document.createElement("span");
+				count.className = "count";
+				count.textContent = `${models.length} model${models.length === 1 ? "" : "s"}`;
+				summary.append(caret, title, count);
+				summary.onclick = () => {
+					readSettings();
+					if (collapsed.has(key)) collapsed.delete(key);
+					else collapsed.add(key);
+					renderSettings();
+				};
+				card.appendChild(summary);
+				if (folded) return card;
+
+				const field = (label, name, type, placeholder, value) => {
+					const wrap = document.createElement("label");
+					wrap.textContent = label;
+					const input = document.createElement("input");
+					input.type = type;
+					input.dataset.field = name;
+					input.placeholder = placeholder;
+					input.value = value || "";
+					wrap.appendChild(input);
+					return wrap;
+				};
+				card.append(
+					field("Name", "title", "text", "LM Studio", provider.title),
+					field("Base URL", "apiBase", "text", "http://localhost:1234/v1", provider.apiBase),
+					field("API key", "apiKey", "password", "empty for a local server", provider.apiKey)
+				);
+
+				// The models a provider serves: one row each, with its own add button.
+				const modelsLabel = document.createElement("label");
+				modelsLabel.textContent = "Models";
+				const list = document.createElement("div");
+				list.className = "model-rows";
+				models.forEach(model => list.appendChild(modelRow(model)));
+				const addModel = document.createElement("button");
+				addModel.className = "ghost small";
+				addModel.dataset.action = "add-model";
+				addModel.textContent = "+ Add model";
+				addModel.onclick = () => { list.appendChild(modelRow("")); list.lastChild.querySelector("input").focus(); };
+				modelsLabel.appendChild(list);
+				modelsLabel.appendChild(addModel);
+				card.appendChild(modelsLabel);
+
+				const actions = document.createElement("div");
+				actions.className = "row";
+				const fetch = document.createElement("button");
+				fetch.className = "ghost";
+				fetch.textContent = "Fetch models";
+				fetch.onclick = () => {
+					readSettings();
+					post("listModels", { provider: provider.id });
+					$("status").textContent = "asking the provider for its models…";
+				};
+				const remove = document.createElement("button");
+				remove.className = "ghost";
+				remove.textContent = "Remove";
+				remove.onclick = () => {
+					readSettings();
+					config.providers.splice(index, 1);
+					renderSettings();
+					renderPickers();
+				};
+				actions.append(fetch, remove);
+				card.appendChild(actions);
+				return card;
+			}
+
+			function modelRow(value) {
+				const row = document.createElement("div");
+				row.className = "model-row";
+				const input = document.createElement("input");
+				input.type = "text";
+				input.placeholder = "model id";
+				input.value = value || "";
+				const remove = document.createElement("button");
+				remove.className = "ghost small";
+				remove.textContent = "×";
+				remove.title = "Remove the model";
+				remove.onclick = () => row.remove();
+				row.append(input, remove);
+				return row;
+			}
+
 			function renderSettings() {
 				const container = $("providers");
-				container.innerHTML = "";
-				config.providers.forEach((provider, index) => {
-					const card = document.createElement("div");
-					card.className = "provider";
-					card.dataset.index = index;
-					card.innerHTML = `
-						<label>Name<input type="text" data-field="title" placeholder="LM Studio" /></label>
-						<label>Base URL<input type="text" data-field="apiBase" placeholder="http://localhost:1234/v1" /></label>
-						<label>API key<input type="password" data-field="apiKey" placeholder="empty for a local server" /></label>
-						<label>Models<input type="text" data-field="models" placeholder="comma separated, or Fetch" /></label>
-						<div class="row">
-							<button class="ghost" data-action="fetch">Fetch models</button>
-							<button class="ghost" data-action="remove">Remove</button>
-						</div>`;
-					card.querySelector('[data-field="title"]').value = provider.title || "";
-					card.querySelector('[data-field="apiBase"]').value = provider.apiBase || "";
-					card.querySelector('[data-field="apiKey"]').value = provider.apiKey || "";
-					card.querySelector('[data-field="models"]').value = (provider.models || []).join(", ");
-					card.querySelector('[data-action="fetch"]').onclick = () => {
-						readSettings();
-						post("listModels", { provider: provider.id });
-						$("status").textContent = "asking the provider for its models…";
-					};
-					card.querySelector('[data-action="remove"]').onclick = () => {
-						readSettings();
-						config.providers.splice(index, 1);
-						renderSettings();
-						renderPickers();
-					};
-					container.appendChild(card);
-				});
+				container.textContent = "";
+				config.providers.forEach((provider, index) => container.appendChild(providerCard(provider, index)));
 				$("system").value = config.systemPrompt || "";
 			}
 
@@ -293,10 +443,13 @@
 					const index = Number(card.dataset.index);
 					const provider = config.providers[index];
 					if (!provider) return;
-					provider.title = card.querySelector('[data-field="title"]').value.trim();
+					// A folded card has no fields: its values stay as they were.
+					const title = card.querySelector('[data-field="title"]');
+					if (!title) return;
+					provider.title = title.value.trim();
 					provider.apiBase = card.querySelector('[data-field="apiBase"]').value.trim();
 					provider.apiKey = card.querySelector('[data-field="apiKey"]').value;
-					provider.models = card.querySelector('[data-field="models"]').value.split(",").map(model => model.trim()).filter(Boolean);
+					provider.models = Array.from(card.querySelectorAll(".model-row input")).map(input => input.value.trim()).filter(Boolean);
 					provider.id = provider.id || provider.title || provider.apiBase || `provider-${index + 1}`;
 				});
 				config.systemPrompt = $("system").value;
@@ -378,8 +531,84 @@
 				prompt.dispatchEvent(new Event("input", { bubbles: true }));
 			}
 
+			/* Sessions: every conversation keeps its own messages, and the panel shows the open one. */
+			let sessions = [{ id: 1, name: "New chat", messages: [] }];
+			let activeSession = 0;
+			let nextSessionId = 2;
+			const session = () => sessions[activeSession];
+			function persist() {
+				try { vscode.setState({ sessions, activeSession, nextSessionId }); } catch (error) { /* state is optional */ }
+			}
+
+			function renderSessionBar() { $("session-name").textContent = session().name; }
+
+			function renderSessionsMenu() {
+				const menu = $("sessions-menu");
+				menu.textContent = "";
+				const fresh = document.createElement("div");
+				fresh.className = "item";
+				fresh.textContent = "+ New session";
+				fresh.onclick = () => { startSession(); menu.hidden = true; };
+				menu.appendChild(fresh);
+				const sep = document.createElement("div");
+				sep.className = "sep";
+				menu.appendChild(sep);
+				sessions.forEach((entry, index) => {
+					const row = document.createElement("div");
+					row.className = "item";
+					row.setAttribute("aria-current", index === activeSession ? "true" : "false");
+					const name = document.createElement("span");
+					name.className = "name";
+					name.textContent = entry.name;
+					const count = document.createElement("span");
+					count.className = "count";
+					count.textContent = entry.messages.length ? `${entry.messages.length} msg` : "empty";
+					row.append(name, count);
+					if (sessions.length > 1) {
+						const del = document.createElement("button");
+						del.className = "del";
+						del.textContent = "×";
+						del.title = "Delete the session";
+						del.onclick = event => { event.stopPropagation(); deleteSession(index); };
+						row.appendChild(del);
+					}
+					row.onclick = () => { selectSession(index); menu.hidden = true; };
+					menu.appendChild(row);
+				});
+			}
+
+			function startSession() {
+				sessions.push({ id: nextSessionId++, name: "New chat", messages: [] });
+				activeSession = sessions.length - 1;
+				current = null;
+				renderMessages();
+				renderSessionBar();
+				persist();
+				$("prompt").focus();
+			}
+
+			function selectSession(index) {
+				if (index === activeSession) return;
+				activeSession = index;
+				current = null;
+				renderMessages();
+				renderSessionBar();
+				persist();
+			}
+
+			function deleteSession(index) {
+				if (sessions.length <= 1) return;
+				sessions.splice(index, 1);
+				if (index < activeSession) activeSession -= 1;
+				if (activeSession >= sessions.length) activeSession = sessions.length - 1;
+				current = null;
+				renderMessages();
+				renderSessionBar();
+				renderSessionsMenu();
+				persist();
+			}
+
 			function showEmpty() {
-				if ($("messages").children.length) return;
 				const empty = document.createElement("div");
 				empty.className = "empty";
 				empty.id = "empty";
@@ -388,28 +617,122 @@
 				updateClear();
 			}
 
-			/* Clear belongs to a conversation: with only the empty state there is nothing to clear, so it stays hidden. */
-			function updateClear() {
-				$("clear").hidden = !Array.from($("messages").children).some(child => child.id !== "empty");
+			/* Clear belongs to a conversation: with no message there is nothing to clear, so it stays hidden. */
+			function updateClear() { $("clear").hidden = !session().messages.length; }
+
+			function renderBody(body, entry) {
+				// A reply is markdown; a prompt and an error are what the user typed and what went wrong.
+				if (entry.who === "assistant") body.innerHTML = renderMarkdown(entry.text);
+				else body.textContent = entry.text;
 			}
 
-			function addMessage(who, text) {
+			function appendMessage(entry) {
 				const empty = $("empty");
 				if (empty) empty.remove();
 				const wrap = document.createElement("div");
-				wrap.className = `message ${who}`;
+				wrap.className = `message ${entry.who}`;
 				const label = document.createElement("span");
 				label.className = "who";
-				label.textContent = who === "user" ? "You" : who === "assistant" ? "Delcom AI" : "Error";
+				label.textContent = entry.who === "user" ? "You" : entry.who === "assistant" ? "Delcom AI" : "Error";
 				const body = document.createElement("div");
 				body.className = "body";
-				body.textContent = text || "";
-				wrap.appendChild(label);
-				wrap.appendChild(body);
+				renderBody(body, entry);
+				wrap.append(label, body);
 				$("messages").appendChild(wrap);
+				return body;
+			}
+
+			function pushMessage(who, text) {
+				const entry = { who, text: text || "" };
+				session().messages.push(entry);
+				const body = appendMessage(entry);
+				updateClear();
+				persist();
+				scrollToEnd();
+				return { entry, body };
+			}
+
+			function renderMessages() {
+				const container = $("messages");
+				container.textContent = "";
+				if (!session().messages.length) { showEmpty(); return; }
+				session().messages.forEach(entry => appendMessage(entry));
 				updateClear();
 				scrollToEnd();
-				return body;
+			}
+
+			/* Markdown, the language a reply is written in: headings, lists, quotes, tables, fences, links, emphasis.
+			   Everything is escaped first, so a reply can never bring markup of its own. */
+			const escapeHtml = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+			function inlineMarkdown(text) {
+				return text
+					.replace(/`([^`]+)`/g, "<code>$1</code>")
+					.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+					.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+					.replace(/~~([^~]+)~~/g, "<del>$1</del>")
+					.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+			}
+
+			function renderMarkdown(value) {
+				// A reply still streaming can end inside a fence: close it so the code shows as code while it arrives.
+				let text = value;
+				if ((text.match(/```/g) || []).length % 2 === 1) text += "\n```";
+				const blocks = [];
+				text = text.replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, language, code) => {
+					blocks.push(`<pre><code>${escapeHtml(code.replace(/\n$/, ""))}</code></pre>`);
+					return `\u0000BLOCK${blocks.length - 1}\u0000`;
+				});
+				const lines = escapeHtml(text).split(/\r?\n/);
+				const out = [];
+				let list = null;
+				let paragraph = [];
+				let quote = [];
+				const flushParagraph = () => { if (paragraph.length) { out.push(`<p>${inlineMarkdown(paragraph.join(" "))}</p>`); paragraph = []; } };
+				const flushList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+				const flushQuote = () => { if (quote.length) { out.push(`<blockquote>${inlineMarkdown(quote.join(" "))}</blockquote>`); quote = []; } };
+				const flush = () => { flushParagraph(); flushList(); flushQuote(); };
+				for (let index = 0; index < lines.length; index++) {
+					const raw = lines[index];
+					if (!raw.trim()) { flush(); continue; }
+					const block = raw.trim().match(/^\u0000BLOCK(\d+)\u0000$/);
+					if (block) { flush(); out.push(blocks[Number(block[1])]); continue; }
+					const heading = raw.match(/^(#{1,6})\s+(.*)$/);
+					if (heading) { flush(); const level = Math.min(heading[1].length, 4); out.push(`<h${level}>${inlineMarkdown(heading[2])}</h${level}>`); continue; }
+					if (/^\s*(---|\*\*\*|___)\s*$/.test(raw)) { flush(); out.push("<hr />"); continue; }
+					// Escaped already, so a quote starts with `&gt;` by now.
+					if (/^\s*&gt;/.test(raw)) { flushParagraph(); flushList(); quote.push(raw.replace(/^\s*&gt;\s?/, "")); continue; }
+					flushQuote();
+					// A table: a row of cells over a |---| separator.
+					if (/^\s*\|.*\|\s*$/.test(raw) && index + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[index + 1])) {
+						flush();
+						const cells = row => row.trim().replace(/^\||\|$/g, "").split("|").map(cell => inlineMarkdown(cell.trim()));
+						const head = cells(raw).map(cell => `<th>${cell}</th>`).join("");
+						const rows = [];
+						index += 2;
+						while (index < lines.length && /^\s*\|.*\|\s*$/.test(lines[index])) {
+							rows.push(`<tr>${cells(lines[index]).map(cell => `<td>${cell}</td>`).join("")}</tr>`);
+							index++;
+						}
+						index--;
+						out.push(`<table><thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table>`);
+						continue;
+					}
+					const ordered = raw.match(/^\s*\d+[.)]\s+(.*)$/);
+					const bulleted = ordered ? null : raw.match(/^\s*[-*+]\s+(.*)$/);
+					const item = ordered ? ordered[1] : bulleted ? bulleted[1] : null;
+					if (item !== null) {
+						flushParagraph();
+						const kind = ordered ? "ol" : "ul";
+						if (list !== kind) { flushList(); out.push(`<${kind}>`); list = kind; }
+						out.push(`<li>${inlineMarkdown(item)}</li>`);
+						continue;
+					}
+					flushList();
+					paragraph.push(raw.trim());
+				}
+				flush();
+				return out.join("");
 			}
 
 			function scrollToEnd() { $("messages").scrollTop = $("messages").scrollHeight; }
@@ -431,10 +754,15 @@
 					return;
 				}
 				$("prompt").value = "";
-				addMessage("user", text);
-				current = addMessage("assistant", "");
-				current.classList.add("typing");
-				current.innerHTML = `<span class="dot"></span><span class="dot"></span><span class="dot"></span>`;
+				// A new conversation takes its name from the first question.
+				if (!session().messages.length && session().name === "New chat") {
+					session().name = text.slice(0, 40);
+					renderSessionBar();
+				}
+				pushMessage("user", text);
+				current = pushMessage("assistant", "");
+				current.body.classList.add("typing");
+				current.body.innerHTML = `<span class="dot"></span><span class="dot"></span><span class="dot"></span>`;
 				setStreaming(true);
 				post("send", { text, includeContext: $("context").checked });
 			}
@@ -469,16 +797,31 @@
 			});
 			$("prompt").addEventListener("input", updateSkills);
 			$("prompt").addEventListener("click", updateSkills);
-			$("clear").onclick = () => { $("messages").innerHTML = ""; showEmpty(); };
+			$("clear").onclick = () => { session().messages = []; current = null; renderMessages(); persist(); };
+			$("sessions").onclick = event => {
+				event.stopPropagation();
+				const menu = $("sessions-menu");
+				if (menu.hidden) { renderSessionsMenu(); menu.hidden = false; }
+				else menu.hidden = true;
+			};
+			document.addEventListener("mousedown", event => {
+				const menu = $("sessions-menu");
+				if (!menu.hidden && !event.target.closest("#sessions-menu") && !event.target.closest("#sessions")) menu.hidden = true;
+			});
 			$("settings-toggle").onclick = () => $("settings").classList.toggle("open");
 			$("add-provider").onclick = () => {
 				readSettings();
-				config.providers.push({ id: `provider-${config.providers.length + 1}`, title: "", apiBase: "", apiKey: "", models: [] });
+				const provider = { id: `provider-${config.providers.length + 1}`, title: "", apiBase: "", apiKey: "", models: [] };
+				collapsed.delete(provider.id);
+				config.providers.push(provider);
 				renderSettings();
 			};
 			$("save").onclick = () => {
 				readSettings();
 				post("saveConfig", { config });
+				// A saved provider folds to its name and model count.
+				collapsed = new Set(config.providers.map((provider, index) => keyOf(provider, index)));
+				renderSettings();
 				$("status").textContent = "saving…";
 			};
 			$("provider").onchange = () => {
@@ -553,15 +896,20 @@
 					}
 					case "delta": {
 						if (current) {
-							current.classList.remove("typing");
-							current.textContent += message.text;
+							current.entry.text += message.text;
+							current.body.classList.remove("typing");
+							renderBody(current.body, current.entry);
 							scrollToEnd();
 						}
 						break;
 					}
 					case "done": {
 						setStreaming(false);
-						if (current) { current.classList.remove("typing"); }
+						if (current) {
+							current.body.classList.remove("typing");
+							renderBody(current.body, current.entry);
+							persist();
+						}
 						$("status").textContent = message.cancelled ? "stopped" : "";
 						$("prompt").focus();
 						current = null;
@@ -569,7 +917,8 @@
 					}
 					case "error": {
 						setStreaming(false);
-						addMessage("error", message.text || "unknown error");
+						if (current) { current.body.classList.remove("typing"); renderBody(current.body, current.entry); }
+						pushMessage("error", message.text || "unknown error");
 						current = null;
 						break;
 					}
@@ -591,7 +940,17 @@
 				}
 			});
 
-			showEmpty();
+			// The conversations come back with the panel: `setState`/`getState` keep them across a reload.
+			try {
+				const saved = vscode.getState && vscode.getState();
+				if (saved && Array.isArray(saved.sessions) && saved.sessions.length) {
+					sessions = saved.sessions;
+					activeSession = Math.min(saved.activeSession || 0, sessions.length - 1);
+					nextSessionId = saved.nextSessionId || sessions.length + 1;
+				}
+			} catch (error) { /* the state is optional */ }
+			renderMessages();
+			renderSessionBar();
 			post("ready");
 		</script>
 	</body>

@@ -29,9 +29,10 @@ const REACTION_LABEL_PADDING: f32 = 8.;
 /// The action bar's 4px top and bottom padding.
 const BAR_PADDING: f32 = 4.;
 const MIN_WIDTH: f32 = 160.;
-/// cornerRadius.large and cornerRadius.medium under Modern UI (roundedCorners.css).
-const RADIUS: f32 = 8.;
-const ITEM_RADIUS: f32 = 6.;
+/// Delcom Design System: a control's corner is `0.75rem` (12px), a card's `1rem` (16px); a menu row sits between
+/// them at 8px, as the reference's `cornerRadius.medium` does.
+const RADIUS: f32 = 12.;
+const ITEM_RADIUS: f32 = 8.;
 
 /// The submenu indicator: a 16px chevron in `padding: 0 1.8em` of its 16px font, pulled 20px right. The pull does not
 /// shrink its max-content width: the reference's indicator is 73.6px wide.

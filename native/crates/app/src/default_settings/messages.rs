@@ -1105,7 +1105,7 @@ const SETTINGS: &[Row] = &[
     ("workbench.appearanceCustomization.enabled", "vs/workbench/browser/workbench.contribution#appearanceCustomization.enabled", "", &[]),
     ("workbench.appearanceCustomization.layout", "vs/workbench/browser/workbench.contribution#appearanceCustomization.layout", "", &["vs/workbench/browser/workbench.contribution#appearanceCustomization.layout.combined", "vs/workbench/browser/workbench.contribution#appearanceCustomization.layout.separate"]),
     ("workbench.colorCustomizations", "vs/workbench/services/themes/common/themeConfiguration#workbenchColors", "", &[]),
-    ("workbench.colorTheme", "vs/workbench/services/themes/common/themeConfiguration#colorTheme", "", &[]),
+    ("workbench.colorTheme", "vs/workbench/services/themes/common/themeConfiguration#colorTheme", "Delcom Light", &[]),
     ("workbench.commandPalette.experimental.enableNaturalLanguageSearch", "vs/workbench/browser/workbench.contribution#enableNaturalLanguageSearch", "", &[]),
     ("workbench.commandPalette.experimental.suggestCommands", "vs/workbench/browser/workbench.contribution#suggestCommands", "", &[]),
     ("workbench.commandPalette.history", "vs/workbench/browser/workbench.contribution#commandHistory", "", &[]),

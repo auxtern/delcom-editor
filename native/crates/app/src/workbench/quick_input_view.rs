@@ -34,7 +34,8 @@ const ROW_HEIGHT: f32 = 22.;
 const DETAIL_ROW_HEIGHT: f32 = 44.;
 /// quickInputList.ts `QuickInputItemDelegate.getHeight` of a `QuickPickSeparatorElement`.
 const HEADER_HEIGHT: f32 = 30.;
-const RADIUS: f32 = 8.;
+/// Delcom: a control corner is 12px, a floating card 16px; the command palette is a card.
+const RADIUS: f32 = 12.;
 /// quickInputController.ts, in StorageScope.APPLICATION.
 const VIEWSTATE_STORAGE_KEY: &str = "workbench.quickInput.viewState";
 

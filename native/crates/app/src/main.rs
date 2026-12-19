@@ -853,8 +853,22 @@ fn save_screenshot(_window: &Window, _path: &std::path::Path) -> anyhow::Result<
 fn settings_theme(extensions: &[ScannedExtension], settings: &Settings, cx: &App) -> anyhow::Result<theme::Theme> {
     let key = workbench::themes::color_theme_setting_id(settings, workbench::themes::host_color_scheme(cx));
     let id = settings.get_value(Some(key), &Overrides::default());
-    if let Some(theme) = id.as_ref().and_then(|id| id.as_str()).and_then(|id| load_theme(extensions, id).ok()) {
+    let chosen = id.as_ref().and_then(|id| id.as_str()).filter(|id| !id.is_empty());
+    if let Some(theme) = chosen.and_then(|id| load_theme(extensions, id).ok()) {
         return Ok(theme);
+    }
+    // No theme chosen (or one no extension contributes): Delcom Editor's own theme for the host's light or dark
+    // scheme, then the built-in defaults, so a missing contribution never fails the launch. A chosen theme always
+    // wins, as in `getColorThemeSettingId`.
+    let host_dark = workbench::themes::host_color_scheme(cx).dark;
+    for id in ["Delcom Light", "Delcom Dark", "Default Light Modern", "Default Dark Modern", "Dark Modern"] {
+        let id = match (id, host_dark) {
+            ("Delcom Light", true) => "Delcom Dark",
+            (id, _) => id,
+        };
+        if let Ok(theme) = load_theme(extensions, id) {
+            return Ok(theme);
+        }
     }
     let default = &settings.registry.property(key).expect("the color theme settings are registered").default;
     load_theme(extensions, default.as_str().expect("the default theme is a settings id"))
