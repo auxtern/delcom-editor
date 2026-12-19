@@ -120,15 +120,16 @@ static CONFIG: LazyLock<Mutex<Config>> = LazyLock::new(|| Mutex::new(load_config
 static CHILD: LazyLock<Mutex<Option<Child>>> = LazyLock::new(|| Mutex::new(None));
 
 impl super::Workbench {
-    /// Adds the chat's view container and webview view to the toolbar's contributions: the container in the side
-    /// bar, its activity bar item (sparkle), and the view whose pane holds the chat page. Built in, not an extension.
+    /// Adds the chat's view container and webview view to the toolbar's contributions: the container in the secondary
+    /// side bar (right), its activity bar item (sparkle), and the view whose pane holds the chat page. Built in, not
+    /// an extension, so the Explorer on the left and the chat on the right show at the same time.
     pub(super) fn add_ai_view(&mut self) {
         let container = ViewContainer {
             id: CONTAINER_ID,
             key: CONTAINER_KEY.to_owned(),
             title: CONTAINER_TITLE.to_owned(),
             icon: ContainerIcon::Codicon("sparkle".into()),
-            location: super::layout::Part::SideBar,
+            location: super::layout::Part::AuxiliaryBar,
         };
         if !self.tree_views.containers.iter().any(|existing| existing.id == CONTAINER_ID) {
             self.tree_views.containers.push(container);
@@ -172,6 +173,8 @@ impl super::Workbench {
     /// Shows the chat's container in the side bar and gives its webview the focus.
     pub(super) fn open_ai_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_view_container(CONTAINER_ID, window, cx);
+        // The chat lives in the secondary side bar: it shows beside the Explorer rather than replacing it.
+        self.set_part_hidden(super::layout::Part::AuxiliaryBar, false, cx);
         self.expand_pane(super::view_panes::PaneContainer::Contributed(CONTAINER_ID), VIEW_ID, cx);
         self.focus_webview_panel(HANDLE, window, cx);
     }

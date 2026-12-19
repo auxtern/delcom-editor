@@ -327,6 +327,11 @@ fn main() -> anyhow::Result<()> {
     let no_cli_paths = positional.is_empty() && parsed.strings("folder-uri").is_empty();
     application.run(move |cx: &mut App| {
         perf::mark("code/mainAppReady");
+        // Delcom Editor bundles JetBrains Mono and gives it to the editor: the family resolves to the shipped face
+        // whether or not the machine has the font installed.
+        if let Err(error) = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"))]) {
+            eprintln!("[fonts] could not load JetBrains Mono: {error}");
+        }
         workbench::accessibility::watch_assistive_apps(cx);
         #[cfg(target_os = "linux")]
         webview::pump_gtk(cx);

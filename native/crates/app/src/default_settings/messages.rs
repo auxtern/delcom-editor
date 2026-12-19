@@ -958,7 +958,7 @@ const SETTINGS: &[Row] = &[
     ("terminal.integrated.environmentChangesRelaunch", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.environmentChangesRelaunch", "", &[]),
     ("terminal.integrated.fastScrollSensitivity", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.fastScrollSensitivity", "", &[]),
     ("terminal.integrated.focusAfterRun", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.focusAfterRun", "", &["vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.focusAfterRun.terminal", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.focusAfterRun.accessible-buffer", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.focusAfterRun.none"]),
-    ("terminal.integrated.fontFamily", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.fontFamily", "", &[]),
+    ("terminal.integrated.fontFamily", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.fontFamily", "'JetBrains Mono', Consolas, 'Courier New', monospace", &[]),
     ("terminal.integrated.fontLigatures.enabled", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.fontLigatures.enabled", "", &[]),
     ("terminal.integrated.fontLigatures.fallbackLigatures", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.fontLigatures.fallbackLigatures", "", &[]),
     ("terminal.integrated.fontLigatures.featureSettings", "vs/workbench/contrib/terminal/common/terminalConfiguration#terminal.integrated.fontLigatures.featureSettings", "", &[]),

@@ -2418,7 +2418,10 @@ impl Workbench {
         let problems_first = restricted_mode.is_none() && left_bell.is_none() && !self.status_entries.iter().any(|entry| entry.align_left && entry.priority > PROBLEMS_PRIORITY && !hidden_entries.contains(&entry.id));
         let problems = self.problems_status_item(problems_first, foreground, cx);
         let problems = self.status_bar_entry("status.problems", &crate::nls::localize_key(Some("vs/workbench/contrib/markers/browser/markers.contribution#status.problems"), "Problems"), None, false, problems, cx);
-        let mut left = Vec::from_iter(restricted_mode.into_iter().chain(left_bell));
+        // remoteIndicator.ts `status.host` sits at the far left of the status bar, before every other entry.
+        let mut left = self.remote_status_item(foreground, cx).into_iter().collect::<Vec<_>>();
+        left.extend(restricted_mode);
+        left.extend(left_bell);
         left.extend(self.extension_status_items(true, |priority| priority > PROBLEMS_PRIORITY, foreground, cx));
         left.extend(problems);
         left.extend(self.extension_status_items(true, |priority| priority <= PROBLEMS_PRIORITY, foreground, cx));

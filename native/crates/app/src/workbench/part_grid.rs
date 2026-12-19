@@ -528,7 +528,9 @@ impl Workbench {
         stored.unwrap_or(match part {
             Part::SideBar => self.folder.is_none(),
             Part::ActivityBar | Part::Editor => false,
-            Part::Panel | Part::AuxiliaryBar => true,
+            // Delcom Editor starts with the secondary side bar showing: it holds the AI chat beside the Explorer.
+            Part::AuxiliaryBar => false,
+            Part::Panel => true,
         })
     }
 

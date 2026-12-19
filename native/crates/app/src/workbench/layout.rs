@@ -148,7 +148,9 @@ impl PartSizes {
     /// at the top or bottom and a quarter of its width on a side.
     pub fn defaults(window_width: f32, window_height: f32, panel: Position) -> Self {
         let panel = if panel.is_horizontal() { window_height / 3. } else { window_width / 4. };
-        PartSizes { side_bar: (window_width / 4.).min(300.), panel, auxiliary_bar: (window_width / 4.).min(300.) }
+        // Delcom: the primary side bar gives the editor more room (220px up to a fifth of the window) and the
+        // secondary side bar, which carries the chat, keeps a comfortable width.
+        PartSizes { side_bar: (window_width / 5.).clamp(SIDE_BAR_MINIMUM_WIDTH, 220.), panel, auxiliary_bar: (window_width / 4.).clamp(260., 380.) }
     }
 }
 

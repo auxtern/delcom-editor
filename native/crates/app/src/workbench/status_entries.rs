@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use gpui::prelude::FluentBuilder;
-use gpui::{Animation, AnimationExt, AnyElement, BorderStyle, Bounds, Context, Div, Stateful, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Rgba, StatefulInteractiveElement, Styled, Transformation, Window, canvas, div, outline, percentage, point, px, svg};
+use gpui::{Animation, AnimationExt, AnyElement, BorderStyle, Bounds, ClickEvent, Context, Div, Stateful, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Rgba, StatefulInteractiveElement, Styled, Transformation, Window, canvas, div, outline, percentage, point, px, svg};
 use serde_json::{Value, json};
 
 use super::Workbench;
@@ -129,6 +129,27 @@ impl Workbench {
     pub(super) fn status_item_icon(&self, name: &str, box_size: f32, foreground: Rgba) -> Div {
         let hover = self.color("statusBarItem.hoverForeground");
         self.styled_icon(name, box_size, 16., |icon| icon.text_color(foreground).group_hover(STATUS_ITEM_GROUP, move |icon| icon.text_color(hover)))
+    }
+
+    /// The remote indicator at the right end of the status bar (remoteIndicator.ts `status.host`): the port has no
+    /// remote extensions of its own, so the entry names the connection state and opens the palette's remote actions.
+    pub(super) fn remote_status_item(&self, foreground: Rgba, cx: &mut Context<Self>) -> Option<(bool, AnyElement)> {
+        let label = crate::nls::localize_key(Some("vs/workbench/contrib/remote/browser/remoteExplorer#status.remote"), "Open a Remote Connection").into_owned();
+        let item = self
+            .status_item_icon("remote", 24., foreground)
+            .id("status.delcomRemote")
+            .h_full()
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .px(px(6.))
+            .cursor_pointer()
+            .child(div().text_size(px(12.)).child("SSH"))
+            .on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| {
+                workbench.show_status(crate::nls::localize_key(Some("vs/workbench/contrib/remote/browser/remoteExplorer#status.remoteConnecting"), "Remote: no host connected — pick a Remote-SSH target in the palette").into_owned(), std::time::Duration::from_secs(4), window, cx);
+                drop(workbench.execute_command("workbench.action.showCommands", Vec::new(), window, cx));
+            }));
+        self.status_bar_entry("status.delcomRemote", &label, None, false, item, cx)
     }
 
     /// statusbarItem.ts `StatusBarCodiconLabel`: the `$(icon)`s are `span.codicon`s, `color: inherit` of the label
