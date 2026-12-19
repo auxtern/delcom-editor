@@ -258,6 +258,28 @@
 			.modal-foot { display: flex; justify-content: flex-end; padding: 10px 18px; border-top: 1px solid var(--delcom-gray-200); }
 			/* A provider folds to one row by default: its name, its model count and a chevron; opening it shows the fields. */
 			#providers { display: flex; flex-direction: column; gap: 8px; }
+			/* A skill row: name, scope, the risk the scan found, and a button that loads it into the prompt. */
+			.skills-help { font-size: 12px; color: var(--delcom-gray-500); line-height: 1.5; }
+			#skills-list { display: flex; flex-direction: column; gap: 6px; }
+			.skill-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-control); background: var(--delcom-surface); }
+			.skill-row .info { flex: 1; min-width: 0; }
+			.skill-row .name { font-weight: 600; font-size: 12.5px; }
+			.skill-row .desc { color: var(--delcom-gray-500); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.badge-risk { font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid; flex: none; text-transform: uppercase; letter-spacing: 0.04em; }
+			.badge-risk.low { color: #248a3d; border-color: #a7e0b8; background: #f2fbf5; }
+			.badge-risk.medium { color: #b25000; border-color: #ffd9a8; background: #fff8ef; }
+			.badge-risk.high { color: #b3123c; border-color: #f7c9d3; background: #fff1f3; }
+			body.dark .badge-risk.low { color: #6ee7a0; border-color: #1d5c33; background: #0f2418; }
+			body.dark .badge-risk.medium { color: #ffc078; border-color: #6b4a1a; background: #2a1f0e; }
+			body.dark .badge-risk.high { color: #ff8fa3; border-color: #6b2233; background: #2a1219; }
+			/* Activity line under the composer: a thin indeterminate bar while a turn is in flight. */
+			#activity { display: flex; align-items: center; gap: 8px; padding-top: 2px; color: var(--delcom-gray-500); font-size: 11px; }
+			#activity[hidden] { display: none; }
+			#activity .bar { position: relative; width: 46px; height: 3px; border-radius: 999px; background: var(--delcom-gray-200); overflow: hidden; flex: none; }
+			#activity .bar span { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 999px; background: var(--delcom-blue); animation: slide 1.1s ease-in-out infinite; }
+			@keyframes slide { 0% { left: -40%; } 100% { left: 100%; } }
+			#activity-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			@media (prefers-reduced-motion: reduce) { #activity .bar span { animation: none; left: 30%; width: 40%; } }
 		</style>
 	</head>
 	<body class="{{theme}}">
@@ -294,6 +316,11 @@
 						<span class="hint">Any OpenAI-compatible server. Its base URL, key and models stay on this machine.</span>
 					</section>
 					<section data-pane="skills" id="pane-skills" hidden>
+						<div class="skills-help">
+							Skills are <code>SKILL.md</code> documents in <code>.delcom/skills/</code> (this project) or
+							<code>delcom-ai/skills/</code> (your user folder). Each one is scanned for risky patterns
+							before it is offered.
+						</div>
 						<div id="skills-list"></div>
 					</section>
 					<section data-pane="context" id="pane-context" hidden>
@@ -336,6 +363,11 @@
 				</button>
 			</div>
 			<div id="status"></div>
+			<!-- What the assistant is doing right now: a thin indeterminate bar and one line of context. -->
+			<div id="activity" hidden>
+				<div class="bar"><span></span></div>
+				<span id="activity-label">Processing…</span>
+			</div>
 		</footer>
 
 		<div id="picker" hidden></div>
@@ -1078,6 +1110,7 @@
 				current.body.innerHTML = `<span class="dot"></span><span class="dot"></span><span class="dot"></span>`;
 				setStreaming(true);
 				$("send").disabled = true;
+				setActivity(`Processing with ${mode}…`);
 				// The open file or the selection always rides along: the work mode decides how it is used.
 				post("send", { text, includeContext: true, mode });
 			}
@@ -1131,9 +1164,57 @@
 			document.addEventListener("mousedown", event => {
 				const menu = $("sessions-menu");
 				if (!menu.hidden && !event.target.closest("#sessions-menu") && !event.target.closest("#sessions")) menu.hidden = true;
+				// The model picker and the context report close on a press outside them, as a popover should.
+				const picker = $("picker");
+				if (!picker.hidden && !event.target.closest("#picker") && !event.target.closest("#model") && !event.target.closest("#mode")) closePicker();
+				const report = $("report");
+				if (!report.hidden && !event.target.closest("#report") && !event.target.closest("#context-usage")) report.hidden = true;
 			});
 			
 						/* Settings modal: open, close, and the section chosen in the sidebar. */
+			/* The activity line: what the assistant is doing right now, and nothing while it is idle. */
+			function setActivity(text) {
+				const activity = $("activity");
+				if (!text) { activity.hidden = true; return; }
+				$("activity-label").textContent = text;
+				activity.hidden = false;
+			}
+			/* The Skills tab: every skill on disk, the risk the scan found, and a button that loads it. */
+			let skillList = [];
+			function renderSkills() {
+				const list = $("skills-list");
+				list.textContent = "";
+				if (!skillList.length) {
+					const empty = document.createElement("div");
+					empty.className = "empty";
+					empty.textContent = "No skill yet: add a folder with a SKILL.md to .delcom/skills.";
+					list.appendChild(empty);
+					return;
+				}
+				skillList.forEach(skill => {
+					const row = document.createElement("div");
+					row.className = "skill-row";
+					const info = document.createElement("div");
+					info.className = "info";
+					const name = document.createElement("div");
+					name.className = "name";
+					name.textContent = skill.name;
+					const desc = document.createElement("div");
+					desc.className = "desc";
+					desc.textContent = (skill.scope === "project" ? "project · " : "user · ") + (skill.description || "no description");
+					info.append(name, desc);
+					const badge = document.createElement("span");
+					badge.className = "badge-risk " + skill.risk;
+					badge.textContent = skill.risk;
+					badge.title = (skill.risks || []).map(risk => `line ${risk.line}: ${risk.message}`).join("\n") || "no pattern matched";
+					const use = document.createElement("button");
+					use.className = "ghost small";
+					use.textContent = "Use";
+					use.onclick = () => post("useSkill", { name: skill.name });
+					row.append(info, badge, use);
+					list.appendChild(row);
+				});
+			}
 			function openSettings(section) {
 				const modal = $("settings");
 				if (!modal) return;
@@ -1147,6 +1228,7 @@
 				const titles = { models: "Models", skills: "Skills", context: "Context", permissions: "Permissions", behaviour: "Behaviour" };
 				$("settings-heading").textContent = titles[name] || "Settings";
 				document.querySelector("[data-only]").hidden = name !== "models";
+				if (name === "skills") post("listSkills");
 			}
 			document.querySelectorAll(".nav-item").forEach(item => { item.onclick = () => showSettingsSection(item.dataset.section); });
 			$("settings-close").onclick = closeSettings;
@@ -1232,6 +1314,7 @@
 							current.entry.text += message.text;
 							current.body.classList.remove("typing");
 							renderBody(current.body, current.entry);
+							setActivity("Writing the answer…");
 							scrollToEnd();
 						}
 						break;
@@ -1246,6 +1329,7 @@
 							if (mode === "plan") offerPlanDocs(current.entry.text);
 						}
 						$("status").textContent = message.cancelled ? "stopped" : "";
+						setActivity(null);
 						measureContext();
 						$("prompt").focus();
 						current = null;
@@ -1253,6 +1337,7 @@
 					}
 					case "error": {
 						setStreaming(false);
+						setActivity(null);
 						if (current) { current.body.classList.remove("typing"); renderBody(current.body, current.entry); }
 						pushMessage("error", message.text || "unknown error");
 						current = null;
@@ -1294,6 +1379,7 @@
 						renderBody(current.body, current.entry);
 						scrollToEnd();
 						$("status").textContent = `${name} ${message.status === "done" ? "done" : "running"}`;
+						setActivity(message.status === "done" ? `Running ${name}…` : `${name} ${arguments.slice(0, 60)}`);
 						break;
 					}
 					case "compaction": {
@@ -1314,7 +1400,21 @@
 						measureContext();
 						break;
 					}
-					case "docs": {
+					case "skills": {
+						skillList = message.skills || [];
+						renderSkills();
+						break;
+					}
+					case "skill": {
+						// The document goes into the prompt, so the next question is asked with the skill in force.
+						const prompt = $("prompt");
+						prompt.value = `${prompt.value}${prompt.value && !prompt.value.endsWith("\n") ? "\n" : ""}[skill: ${message.name}]\n${message.body}\n[/skill]\n`;
+						closeSettings();
+						prompt.focus();
+						$("send").disabled = !prompt.value.trim();
+						measureContext();
+						break;
+					}					case "docs": {
 						if (message.error) {
 							$("status").textContent = message.error;
 						} else {

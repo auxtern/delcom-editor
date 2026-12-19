@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 use super::webview_panels::WebviewPanel;
 pub mod agent;
+pub mod skills;
 
 use super::view_containers::{ContainerIcon, ViewContainer};
 use super::tree_view::ContributedView;
@@ -247,6 +248,8 @@ impl super::Workbench {
             Some("measure") => self.measure_context(message),
             Some("compact") => self.start_compaction(message, cx),
             Some("writeDocs") => self.write_plan_docs(message),
+            Some("listSkills") => self.push_ai_skills(),
+            Some("useSkill") => self.load_skill_into_prompt(message),
             Some("cancel") => {
                 if let Some(mut child) = CHILD.lock().unwrap().take() {
                     let _ = child.kill();
@@ -353,6 +356,24 @@ impl super::Workbench {
             }
         }
         self.push_ai_event(json!({ "type": "docs", "written": written, "directory": directory.to_string_lossy() }));
+    }
+
+    /// The skills on disk, with the risk the static scan found, for the Settings tab.
+    fn push_ai_skills(&mut self) {
+        let workspace = self.workspace().and_then(|workspace| workspace.folders.first()).and_then(|folder| folder.local_path()).map(|path| path.to_path_buf());
+        let user_data = crate::workbench::command_line::USER_DATA.get().cloned().unwrap_or_default();
+        self.push_ai_event(skills::listing(workspace.as_deref(), &user_data));
+    }
+
+    /// Puts a skill's document in the prompt: the page asks for it when the user picks one.
+    fn load_skill_into_prompt(&mut self, message: &Value) {
+        let name = message["name"].as_str().unwrap_or_default();
+        let workspace = self.workspace().and_then(|workspace| workspace.folders.first()).and_then(|folder| folder.local_path()).map(|path| path.to_path_buf());
+        let user_data = crate::workbench::command_line::USER_DATA.get().cloned().unwrap_or_default();
+        match skills::body(workspace.as_deref(), &user_data, name) {
+            Some(body) => self.push_ai_event(json!({ "type": "skill", "name": name, "body": body })),
+            None => self.push_ai_event(json!({ "type": "error", "text": format!("the skill {name} is gone") })),
+        }
     }
 
     fn push_ai_event(&mut self, event: Value) {
