@@ -135,19 +135,26 @@ impl Workbench {
     /// remote extensions of its own, so the entry names the connection state and opens the palette's remote actions.
     pub(super) fn remote_status_item(&self, foreground: Rgba, cx: &mut Context<Self>) -> Option<(bool, AnyElement)> {
         let label = crate::nls::localize_key(Some("vs/workbench/contrib/remote/browser/remoteExplorer#status.remote"), "Open a Remote Connection").into_owned();
+        // The icon only: the label lives in the tooltip and the menu it opens, not on the status bar.
         let item = self
             .status_item_icon("remote", 24., foreground)
             .id("status.delcomRemote")
             .h_full()
             .flex()
             .items_center()
-            .gap(px(4.))
             .px(px(6.))
             .cursor_pointer()
-            .child(div().text_size(px(12.)).child("SSH"))
-            .on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| {
-                workbench.show_status(crate::nls::localize_key(Some("vs/workbench/contrib/remote/browser/remoteExplorer#status.remoteConnecting"), "Remote: no host connected — pick a Remote-SSH target in the palette").into_owned(), std::time::Duration::from_secs(4), window, cx);
-                drop(workbench.execute_command("workbench.action.showCommands", Vec::new(), window, cx));
+            .role(gpui::Role::Button)
+            .aria_label(label.clone())
+            .on_click(cx.listener(move |workbench, event: &ClickEvent, window, cx| {
+                let anchor = Bounds::new(event.position(), gpui::Size::default());
+                let action = |id: &str, title: &str| MenuAction::Command { id: id.to_owned(), title: title.to_owned(), enabled: true, checked: false, alt: None };
+                let actions = vec![
+                    action("delcom.remote.connectSsh", "SSH: Connect to Host…"),
+                    MenuAction::Separator,
+                    action("delcom.remote.close", "Close Remote Connection"),
+                ];
+                workbench.show_context_menu_actions(actions, &Default::default(), anchor, Vec::new(), window, cx);
             }));
         self.status_bar_entry("status.delcomRemote", &label, None, false, item, cx)
     }

@@ -6,7 +6,7 @@
 //! skill is safe — only what it found. `docs/delcom-ai-harness.md` records why (the evaluator projects score a skill
 //! by what it *does*, and a text file cannot prove that).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

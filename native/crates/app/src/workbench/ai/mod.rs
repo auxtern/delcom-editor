@@ -157,6 +157,18 @@ impl super::Workbench {
         self.register_builtin_webview_view(VIEW_ID);
     }
 
+    /// The remote indicator's menu: this port ships no Remote-SSH, so the entries say what is missing instead of
+    /// pretending a connection exists.
+    pub(super) fn register_remote_commands(&mut self) {
+        self.commands.register("delcom.remote.connectSsh", |workbench, _args, window, cx| {
+            workbench.show_status("Remote-SSH is not part of this build yet: connect from a terminal with ssh, then open the folder.".into(), std::time::Duration::from_secs(5), window, cx);
+            Outcome::done()
+        });
+        self.commands.register("delcom.remote.close", |workbench, _args, window, cx| {
+            workbench.show_status("No remote connection is open.".into(), std::time::Duration::from_secs(3), window, cx);
+            Outcome::done()
+        });
+    }
     pub(super) fn register_ai_commands(&mut self) {
         // The activity bar item of the chat's container: shows the side bar on the chat.
         self.commands.register(CONTAINER_COMMAND, |workbench, _args, window, cx| {
