@@ -18,7 +18,8 @@ use crate::terminal::quick_fix::QuickFix;
 const UI_FONT: &str = ".SystemUIFont";
 const FONT_SIZE: f32 = 13.;
 /// cornerRadius-large and cornerRadius-medium.
-const RADIUS: f32 = 8.;
+/// Delcom: a floating card is 12px at the corners.
+const RADIUS: f32 = 12.;
 const ROW_RADIUS: f32 = 6.;
 /// `.action-widget` padding and border.
 const PADDING: f32 = 4.;

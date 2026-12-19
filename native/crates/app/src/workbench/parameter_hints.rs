@@ -28,7 +28,8 @@ const UI_FONT: &str = ".SystemUIFont";
 /// `--monaco-monospace-font`, the font of the overload counter.
 const MONOSPACE_FONT: &str = "Menlo";
 /// cornerRadius-large.
-const RADIUS: f32 = 8.;
+/// Delcom: a floating card is 12px at the corners.
+const RADIUS: f32 = 12.;
 
 #[derive(Default)]
 pub(super) struct ParameterHints {

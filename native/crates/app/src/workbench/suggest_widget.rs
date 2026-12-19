@@ -19,7 +19,8 @@ use crate::suggest::CompletionItem;
 use crate::symbol_icons::completion_kind_icon;
 
 /// cornerRadius-large.
-const RADIUS: f32 = 8.;
+/// Delcom: a floating card is 12px at the corners.
+const RADIUS: f32 = 12.;
 /// `getLayoutInfo`: the default size shows 12 items; the widget keeps 22px from the window's edges.
 const VISIBLE_ITEMS: usize = 12;
 const DEFAULT_WIDTH: f32 = 430.;

@@ -23,7 +23,8 @@ use crate::markers::{ERROR, HINT, INFO, Marker, WARNING};
 
 const UI_FONT: &str = ".SystemUIFont";
 /// cornerRadius-large.
-pub(super) const RADIUS: f32 = 8.;
+/// Delcom: a floating card is 12px at the corners.
+pub(super) const RADIUS: f32 = 12.;
 /// sash.ts `size`, centered on the widget's edges.
 const SASH_SIZE: f32 = 4.;
 /// contentHoverWidget.ts `minimumSize`'s width.

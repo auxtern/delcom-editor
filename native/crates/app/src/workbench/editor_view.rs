@@ -3616,7 +3616,8 @@ fn selection_label(editor: &OpenEditor) -> String {
 
 const ROUNDED_PIECE_WIDTH: f32 = 10.;
 /// cornerRadius.large of the floating editor card (editorBorder.css).
-pub(super) const EDITOR_CARD_RADIUS: f32 = 8.;
+/// Delcom: the editor card takes the same 12px corner as the other cards.
+pub(super) const EDITOR_CARD_RADIUS: f32 = 12.;
 /// The floating editor part's `.content`, the box that clips the tab strip: concentric with the card inside its 1px
 /// stroke (floatingPanels.css, #349847).
 pub(super) const PART_CONTENT_RADIUS: f32 = EDITOR_CARD_RADIUS - 1.;
