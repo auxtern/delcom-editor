@@ -292,6 +292,29 @@
 			#todos .todo.completed .mark { color: var(--delcom-green); }
 			.message .copy { align-self: flex-start; margin-top: 2px; opacity: 0; transition: opacity 120ms ease; }
 			.message:hover .copy, .message .copy:focus-visible { opacity: 1; }
+			/* Tool activity: one folded block per answer, its steps and their output behind a press. */
+			.tools { margin: 2px 0 4px; border: 1px solid var(--delcom-gray-200); border-radius: var(--delcom-radius-control); background: var(--delcom-canvas); overflow: hidden; }
+			.tools .head { display: flex; align-items: center; gap: 7px; width: 100%; padding: 6px 10px; border: none; background: transparent; box-shadow: none; font-size: 11.5px; color: var(--delcom-gray-600); text-align: left; }
+			.tools .head:hover { background: var(--delcom-gray-100); }
+			.tools .head .chevron { color: var(--delcom-gray-400); font-size: 9px; transition: transform 120ms ease; }
+			.tools.open .head .chevron { transform: rotate(90deg); }
+			.tools .head .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.tools .head .state { flex: none; color: var(--delcom-gray-500); }
+			.tools .steps { display: none; padding: 2px 10px 8px; }
+			.tools.open .steps { display: block; }
+			.tools .step { padding: 4px 0; border-top: 1px solid var(--delcom-gray-200); font-size: 12px; }
+			.tools .step:first-child { border-top: none; }
+			.tools .step .line { display: flex; align-items: baseline; gap: 6px; }
+			.tools .step .ico { flex: none; width: 12px; color: var(--delcom-green); }
+			.tools .step.running .ico { color: var(--delcom-blue); }
+			.tools .step .act { color: var(--delcom-gray-600); }
+			.tools .step .target { font-family: var(--delcom-font-mono); font-size: 11.5px; color: var(--delcom-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.tools .step pre { margin: 4px 0 0 18px; padding: 7px 9px; max-height: 220px; overflow: auto; font-size: 11.5px; line-height: 1.45; border-radius: 8px; background: var(--delcom-surface); border: 1px solid var(--delcom-gray-200); color: var(--delcom-gray-600); white-space: pre-wrap; word-break: break-word; }
+			/* A path or URL in an answer takes the primary colour; Control+click opens it. */
+			.message .body a.ref { color: var(--delcom-blue); cursor: pointer; text-decoration: none; border-bottom: 1px solid transparent; }
+			.message .body a.ref:hover { border-bottom-color: var(--delcom-blue-border); }
+			.message .body a.ref.file { font-family: var(--delcom-font-mono); font-size: 12.5px; }
+			.ctx-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 		</style>
 	</head>
 	<body class="{{theme}}">
@@ -338,7 +361,12 @@
 						<div id="skills-list"></div>
 					</section>
 					<section data-pane="context" id="pane-context" hidden>
-						<label>Context window (tokens)<input type="number" id="context-window" min="1000" step="1000" placeholder="200000" /></label>
+						<label>Context window (tokens)<input type="number" id="context-window" min="1000" step="1000" placeholder="model default" /></label>
+						<div class="ctx-row">
+							<span class="hint" id="context-source">default 200000</span>
+							<button class="ghost small" id="context-reset" title="Back to the model's own window">Reset</button>
+						</div>
+						<span class="hint">Left empty, the window is the one the provider reports for this model, else 200000.</span>
 					</section>
 					<section data-pane="permissions" id="pane-permissions" hidden>
 						<label class="check"><input type="checkbox" id="perm-read" /> Read project files</label>
@@ -357,6 +385,11 @@
 
 		<footer>
 			<div id="skills" hidden></div>
+			<!-- What the assistant is doing right now: above the prompt, where the eye already is. -->
+			<div id="activity" hidden>
+				<div class="bar"><span></span></div>
+				<span id="activity-label">Processing…</span>
+			</div>
 			<textarea id="prompt" placeholder="Ask about the code…  type / for skills"></textarea>
 			<div class="row">
 				<!-- One line: the work mode, the model (grouped by provider, with search) and the context meter. -->
@@ -377,11 +410,7 @@
 				</button>
 			</div>
 			<div id="status"></div>
-			<!-- What the assistant is doing right now: a thin indeterminate bar and one line of context. -->
-			<div id="activity" hidden>
-				<div class="bar"><span></span></div>
-				<span id="activity-label">Processing…</span>
-			</div>
+
 		</footer>
 
 		<div id="picker" hidden></div>
@@ -421,6 +450,23 @@
 			let usage = { measured: {}, total: 0, window: 200000, reported: null };
 			let measuredAt = 0;
 
+			/* The context window in force: the user's override, else what the model reports, else 200K. */
+			function effectiveWindow() {
+				const override = Number(config.contextWindow) || 0;
+				if (override > 0) return override;
+				const pair = activePair();
+				const detected = pair.provider && pair.provider.contextLengths && pair.model ? Number(pair.provider.contextLengths[pair.model]) : 0;
+				return Number(detected) > 0 ? Number(detected) : 200000;
+			}
+
+			/* What the picker shows under the field: where the number comes from. */
+			function windowSource() {
+				const override = Number(config.contextWindow) || 0;
+				if (override > 0) return "custom";
+				const pair = activePair();
+				const detected = pair.provider && pair.provider.contextLengths && pair.model ? Number(pair.provider.contextLengths[pair.model]) : 0;
+				return Number(detected) > 0 ? "from the provider" : "default 200000";
+			}
 			function formatTokens(value) {
 				if (value >= 1000000) return (value / 1000000).toFixed(1) + "M";
 				if (value >= 1000) return (value / 1000).toFixed(1) + "K";
@@ -444,7 +490,7 @@
 			function measureContext() {
 				measuredAt = Date.now();
 				post("measure", {
-					window: config.contextWindow || 200000,
+					window: effectiveWindow(),
 					system: (config.systemPrompt || "") + "\n" + (MODES.find(item => item.id === mode) || {}).hint,
 					tools: "",
 					skills: skillsText(),
@@ -573,12 +619,13 @@
 				const provider = pair.provider ? (pair.provider.title || pair.provider.apiBase || "") : "";
 				$("model-label").textContent = pair.model ? (provider ? `${pair.model} · ${provider}` : pair.model) : "no model";
 				$("model-badge").textContent = pair.model || "no model";
-				$("context-window").value = config.contextWindow || 200000;
+				$("context-window").value = config.contextWindow || "";
+				$("context-source").textContent = windowSource();
 				const permissions = config.permissions || { read: true, write: true, execute: false };
 				$("perm-read").checked = permissions.read !== false;
 				$("perm-write").checked = permissions.write !== false;
 				$("perm-execute").checked = permissions.execute === true;
-				usage.window = config.contextWindow || 200000;
+				usage.window = effectiveWindow();
 				drawMeter();
 				$("status").textContent = config.providers.length
 					? (context && context.path ? (context.selection ? "context: selection" : "context: " + context.path.split(/[\\/]/).pop()) : "no open file for context")
@@ -713,8 +760,9 @@
 					provider.id = provider.id || provider.title || provider.apiBase || `provider-${index + 1}`;
 				});
 				config.systemPrompt = $("system").value;
+				// An empty field is no override: the model's own window stands.
 				const window = Number($("context-window").value);
-				if (window > 0) config.contextWindow = window;
+				config.contextWindow = window > 0 ? window : 0;
 				config.permissions = {
 					read: $("perm-read").checked,
 					write: $("perm-write").checked,
@@ -892,10 +940,59 @@
 			/* Clear belongs to a conversation: with no message there is nothing to clear, so it stays hidden. */
 			function updateClear() { $("clear").hidden = !session().messages.length; }
 
+			/* A path or a URL in an answer is a link: Control+click opens it, a plain press selects. */
+			const FILE_PATTERN = /((?:[A-Za-z]:\\|\.{0,2}\/)?(?:[\w.\-]+[\\/])+[\w.\-]+\.[A-Za-z0-9]{1,8})/g;
+			const URL_PATTERN = /(https?:\/\/[^\s<>"')]+)/g;
+
+			function linkify(root) {
+				const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+				const targets = [];
+				while (walker.nextNode()) {
+					const node = walker.currentNode;
+					if (node.parentElement && node.parentElement.closest("a, pre, code")) continue;
+					if (FILE_PATTERN.test(node.nodeValue) || URL_PATTERN.test(node.nodeValue)) targets.push(node);
+					FILE_PATTERN.lastIndex = 0;
+					URL_PATTERN.lastIndex = 0;
+				}
+				targets.forEach(node => {
+					const text = node.nodeValue;
+					const fragment = document.createDocumentFragment();
+					let index = 0;
+					const push = (from, to, kind, value) => {
+						if (from > index) fragment.appendChild(document.createTextNode(text.slice(index, from)));
+						const link = document.createElement("a");
+						link.className = "ref " + kind;
+						link.textContent = text.slice(from, to);
+						link.title = kind === "url" ? "Ctrl+click to open in the browser" : "Ctrl+click to open in the editor";
+						link.onclick = event => {
+							if (!(event.ctrlKey || event.metaKey)) return;
+							event.preventDefault();
+							if (kind === "url") post("openUrl", { url: value });
+							else post("openFile", { path: value });
+						};
+						fragment.appendChild(link);
+						index = to;
+					};
+					const hits = [];
+					text.replace(URL_PATTERN, (match, _g, offset) => { hits.push({ from: offset, to: offset + match.length, kind: "url", value: match }); return match; });
+					text.replace(FILE_PATTERN, (match, _g, offset) => {
+						if (!hits.some(hit => offset >= hit.from && offset < hit.to)) hits.push({ from: offset, to: offset + match.length, kind: "file", value: match });
+						return match;
+					});
+					hits.sort((a, b) => a.from - b.from);
+					hits.forEach(hit => push(hit.from, hit.to, hit.kind, hit.value));
+					if (index < text.length) fragment.appendChild(document.createTextNode(text.slice(index)));
+					node.parentNode.replaceChild(fragment, node);
+				});
+			}
 			function renderBody(body, entry) {
 				// A reply is markdown; a prompt and an error are what the user typed and what went wrong.
-				if (entry.who === "assistant") body.innerHTML = renderMarkdown(entry.text);
-				else body.textContent = entry.text;
+				if (entry.who === "assistant") {
+					body.innerHTML = renderMarkdown(entry.text);
+					linkify(body);
+				} else {
+					body.textContent = entry.text;
+				}
 			}
 
 			function appendMessage(entry) {
@@ -910,6 +1007,7 @@
 				body.className = "body";
 				renderBody(body, entry);
 				wrap.append(label, body);
+				if (entry.who === "assistant") renderTools(entry, wrap);
 				addCopyButton(wrap, entry);
 				$("messages").appendChild(wrap);
 				return body;
@@ -928,8 +1026,84 @@
 				};
 				wrap.appendChild(copy);
 			}
+			/* A tool call as a person reads it: what it did, to what, and what came back. */
+			const TOOL_LABELS = {
+				read_file: "Read", search: "Searched for", list_files: "Listed",
+				write_file: "Wrote", run_command: "Ran", update_todos: "Planned"
+			};
+
+			function toolTarget(name, args) {
+				try {
+					const parsed = JSON.parse(args || "{}");
+					return parsed.path || parsed.query || parsed.command || "";
+				} catch (error) {
+					return "";
+				}
+			}
+
+			/* The folded block above an answer: how many steps, of which kinds, and whether it is still working. */
+			function renderTools(entry, wrap) {
+				let block = wrap.querySelector(".tools");
+				if (!entry.steps || !entry.steps.length) {
+					if (block) block.remove();
+					return;
+				}
+				if (!block) {
+					block = document.createElement("div");
+					block.className = "tools";
+					const head = document.createElement("button");
+					head.className = "head";
+					head.onclick = () => block.classList.toggle("open");
+					block.appendChild(head);
+					const steps = document.createElement("div");
+					steps.className = "steps";
+					block.appendChild(steps);
+					wrap.insertBefore(block, wrap.firstChild.nextSibling);
+				}
+				const counts = {};
+				entry.steps.forEach(step => { counts[step.name] = (counts[step.name] || 0) + 1; });
+				const kinds = Object.entries(counts).map(([name, count]) => `${count} ${(TOOL_LABELS[name] || name).toLowerCase()}`).join(" · ");
+				const running = entry.steps.some(step => step.status !== "done");
+				const head = block.querySelector(".head");
+				head.innerHTML = "";
+				const chevron = document.createElement("span");
+				chevron.className = "chevron";
+				chevron.textContent = "▶";
+				const who = document.createElement("span");
+				who.className = "who";
+				who.textContent = `${entry.steps.length} step${entry.steps.length === 1 ? "" : "s"} · ${kinds}`;
+				const state = document.createElement("span");
+				state.className = "state";
+				state.textContent = running ? "working…" : "done";
+				head.append(chevron, who, state);
+				const steps = block.querySelector(".steps");
+				steps.textContent = "";
+				entry.steps.forEach(step => {
+					const row = document.createElement("div");
+					row.className = "step " + (step.status === "done" ? "done" : "running");
+					const line = document.createElement("div");
+					line.className = "line";
+					const ico = document.createElement("span");
+					ico.className = "ico";
+					ico.textContent = step.status === "done" ? "✓" : "…";
+					const act = document.createElement("span");
+					act.className = "act";
+					act.textContent = TOOL_LABELS[step.name] || step.name;
+					const target = document.createElement("span");
+					target.className = "target";
+					target.textContent = step.target || "";
+					line.append(ico, act, target);
+					row.appendChild(line);
+					if (step.status === "done" && step.result) {
+						const out = document.createElement("pre");
+						out.textContent = step.result.length > 1400 ? step.result.slice(0, 1400) + "\n…" : step.result;
+						row.appendChild(out);
+					}
+					steps.appendChild(row);
+				});
+			}
 			function pushMessage(who, text) {
-				const entry = { who, text: text || "" };
+				const entry = { who, text: text || "", steps: [] };
 				session().messages.push(entry);
 				const body = appendMessage(entry);
 				updateClear();
@@ -1301,7 +1475,14 @@
 				config.providers.push(provider);
 				renderSettings();
 			};
-			$("save").onclick = () => {
+			$("context-reset").onclick = () => {
+				// Empty means "use the model's own window", which is what the provider reports.
+				config.contextWindow = 0;
+				$("context-window").value = "";
+				$("context-source").textContent = windowSource();
+				post("saveConfig", { config });
+				measureContext();
+			};			$("save").onclick = () => {
 				readSettings();
 				post("saveConfig", { config });
 				// A saved provider folds to its name and model count.
@@ -1375,6 +1556,7 @@
 						const provider = providerById(message.provider);
 						if (provider && message.models) {
 							provider.models = message.models;
+							provider.contextLengths = message.contextLengths || provider.contextLengths || {};
 							renderSettings();
 							renderPickers();
 							$("status").textContent = `${message.models.length} models from ${provider.title || provider.apiBase}`;
@@ -1442,17 +1624,22 @@
 						break;
 					}
 					case "tool": {
-						// What the assistant is doing in the project, in the conversation, so a long tool round is visible.
+						// The work, folded into one block: no raw call text in the answer, and the steps open on a press.
 						if (!current) break;
-						current.body.classList.remove("typing");
 						const name = message.name || "tool";
-						const args = message.arguments || "";
-						const status = message.status === "done" ? "✓" : "…";
-						current.entry.text += `${current.entry.text ? "\n" : ""}\`${status} ${name}\` ${args.length > 80 ? args.slice(0, 80) + "…" : args}`;
-						renderBody(current.body, current.entry);
+						const target = toolTarget(name, message.arguments || "");
+						const steps = current.entry.steps || (current.entry.steps = []);
+						const last = steps[steps.length - 1];
+						if (message.status === "done" && last && last.name === name && last.target === target && last.status === "running") {
+							last.status = "done";
+							last.result = message.result || "";
+						} else {
+							steps.push({ name, target, status: message.status === "done" ? "done" : "running", result: message.result || "" });
+						}
+						renderTools(current.entry, current.body.parentElement);
+						const label = TOOL_LABELS[name] || name;
+						setActivity(message.status === "done" ? `${label} ${target}` : `${label} ${target}…`);
 						scrollToEnd();
-						$("status").textContent = `${name} ${message.status === "done" ? "done" : "running"}`;
-						setActivity(message.status === "done" ? `Running ${name}…` : `${name} ${arguments.slice(0, 60)}`);
 						break;
 					}
 					case "compaction": {
@@ -1526,6 +1713,14 @@
 					if (local) saved = JSON.parse(local);
 				}
 				if (saved && Array.isArray(saved.sessions) && saved.sessions.length) {
+					// Older turns wrote their tool calls into the answer text; the steps belong in the folded block, so
+					// the lines are dropped when the conversation is read back.
+					const rawToolLine = /^(?:…|✓) (read_file|search|list_files|write_file|run_command|update_todos)\b.*$/;
+					saved.sessions.forEach(entry => (entry.messages || []).forEach(message => {
+						if (message.who !== "assistant" || typeof message.text !== "string") return;
+						if (!rawToolLine.test(message.text.split("\n")[0] || "")) return;
+						message.text = message.text.split("\n").filter(line => !rawToolLine.test(line)).join("\n").trim();
+					}));
 					sessions = saved.sessions;
 					activeSession = Math.min(saved.activeSession || 0, sessions.length - 1);
 					nextSessionId = saved.nextSessionId || sessions.length + 1;

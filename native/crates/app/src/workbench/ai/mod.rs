@@ -49,6 +49,8 @@ pub struct Provider {
     pub api_base: String,
     pub api_key: String,
     pub models: Vec<String>,
+    /// The context window each model reports, when the provider's `/models` says so.
+    pub context_lengths: std::collections::HashMap<String, u32>,
 }
 
 /// The model the chat uses.
@@ -219,7 +221,7 @@ impl super::Workbench {
     }
 
     /// The page's messages: the chat, the providers and the models they serve.
-    pub(super) fn handle_ai_message(&mut self, message: &Value, cx: &mut Context<Self>) {
+    pub(super) fn handle_ai_message(&mut self, message: &Value, window: &mut Window, cx: &mut Context<Self>) {
         match message["type"].as_str() {
             Some("ready") => self.push_ai_config(),
             Some("saveConfig") => {
@@ -262,6 +264,8 @@ impl super::Workbench {
             Some("writeDocs") => self.write_plan_docs(message),
             Some("listSkills") => self.push_ai_skills(),
             Some("useSkill") => self.load_skill_into_prompt(message),
+            Some("openFile") => self.open_ai_path(message, window, cx),
+            Some("openUrl") => self.open_ai_url(message, cx),
             Some("cancel") => {
                 if let Some(mut child) = CHILD.lock().unwrap().take() {
                     let _ = child.kill();
@@ -370,6 +374,34 @@ impl super::Workbench {
         self.push_ai_event(json!({ "type": "docs", "written": written, "directory": directory.to_string_lossy() }));
     }
 
+    /// A path in an answer, opened in the editor on a Control+click: relative paths resolve against the workspace.
+    fn open_ai_path(&mut self, message: &Value, window: &mut Window, cx: &mut Context<Self>) {
+        let raw = message["path"].as_str().unwrap_or_default();
+        if raw.is_empty() {
+            return;
+        }
+        let path = std::path::Path::new(raw);
+        let resolved = match path.is_absolute() {
+            true => path.to_path_buf(),
+            false => match self.workspace().and_then(|workspace| workspace.folders.first()).and_then(|folder| folder.local_path()) {
+                Some(root) => root.join(path),
+                None => path.to_path_buf(),
+            },
+        };
+        if !resolved.exists() {
+            self.show_status(format!("Not found: {}", resolved.display()), Duration::from_secs(4), window, cx);
+            return;
+        }
+        self.open_file_pick(resolved, false, window, cx);
+    }
+
+    /// A URL in an answer, opened in the browser on a Control+click.
+    fn open_ai_url(&mut self, message: &Value, cx: &mut Context<Self>) {
+        let url = message["url"].as_str().unwrap_or_default().to_owned();
+        if url.starts_with("http://") || url.starts_with("https://") {
+            crate::workbench::url_handler::open_system_url(url, cx);
+        }
+    }
     /// The skills on disk, with the risk the static scan found, for the Settings tab.
     fn push_ai_skills(&mut self) {
         let workspace = self.workspace().and_then(|workspace| workspace.folders.first()).and_then(|folder| folder.local_path()).map(|path| path.to_path_buf());
@@ -562,11 +594,21 @@ fn list_models(config: &Config, provider_id: &str) -> Value {
     let url = format!("{}/models", provider.api_base.trim_end_matches('/'));
     match get_json(&url, &provider.api_key) {
         Ok(value) => {
-            let models: Vec<String> = value["data"]
-                .as_array()
-                .map(|models| models.iter().filter_map(|model| model["id"].as_str()).map(str::to_owned).collect())
-                .unwrap_or_default();
-            json!({ "type": "models", "provider": provider_id, "models": models })
+            let entries = value["data"].as_array().cloned().unwrap_or_default();
+            let models: Vec<String> = entries.iter().filter_map(|model| model["id"].as_str()).map(str::to_owned).collect();
+            // Whatever each entry calls its window: the OpenAI-compatible field names in the wild.
+            let lengths: serde_json::Map<String, Value> = entries
+                .iter()
+                .filter_map(|model| {
+                    let id = model["id"].as_str()?;
+                    let length = ["context_length", "context_window", "max_context_length", "max_model_len", "max_input_tokens", "context_size"]
+                        .iter()
+                        .find_map(|key| model[*key].as_u64())
+                        .or_else(|| model["meta"].get("context_length").and_then(Value::as_u64))?;
+                    Some((id.to_owned(), json!(length)))
+                })
+                .collect();
+            json!({ "type": "models", "provider": provider_id, "models": models, "contextLengths": lengths })
         }
         Err(error) => json!({ "type": "error", "text": format!("Could not list the models: {error:#}") }),
     }

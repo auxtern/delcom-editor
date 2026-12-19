@@ -652,7 +652,7 @@ impl Workbench {
             }
             "onmessage" if Workbench::is_ai_chat_panel(panel) => {
                 let message = data["message"].as_str().and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
-                self.handle_ai_message(&message, cx);
+                self.handle_ai_message(&message, window, cx);
             }
             "onmessage" if panel.media.is_some() => {
                 let message = data["message"].as_str().and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
