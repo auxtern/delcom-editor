@@ -298,12 +298,11 @@
 			.tools .head:hover { background: var(--delcom-gray-100); }
 			.tools .head .chevron { color: var(--delcom-gray-400); font-size: 9px; transition: transform 120ms ease; }
 			.tools.open .head .chevron { transform: rotate(90deg); }
-			.tools .head .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.tools .head .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 			.tools .head .state { flex: none; color: var(--delcom-gray-500); }
 			.tools .steps { display: none; padding: 2px 10px 8px; }
 			.tools.open .steps { display: block; }
-			.tools .step { padding: 4px 0; border-top: 1px solid var(--delcom-gray-200); font-size: 12px; }
-			.tools .step:first-child { border-top: none; }
+			.tools .step { padding: 3px 0; font-size: 12px; }
 			.tools .step .line { display: flex; align-items: baseline; gap: 6px; }
 			.tools .step .ico { flex: none; width: 12px; color: var(--delcom-green); }
 			.tools .step.running .ico { color: var(--delcom-blue); }
@@ -1041,6 +1040,26 @@
 				}
 			}
 
+			/* What the steps actually did, in words: the files read, the queries searched, the folders listed. */
+			function describeSteps(steps) {
+				const groups = [];
+				const byTool = new Map();
+				steps.forEach(step => {
+					if (!byTool.has(step.name)) { byTool.set(step.name, []); groups.push(step.name); }
+					const targets = byTool.get(step.name);
+					// A target twice is one line, not two: reading a file again is not news.
+					if (step.target && !targets.includes(step.target)) targets.push(step.target);
+				});
+				return groups.map(name => {
+					const targets = byTool.get(name);
+					const verb = TOOL_LABELS[name] || name;
+					if (!targets.length) return `${verb} ${steps.filter(step => step.name === name).length}×`;
+					const quote = name === "search" || name === "run_command";
+					const rendered = (quote ? targets.map(target => `“${target}”`) : targets).slice(0, 2).join(", ");
+					const more = targets.length > 2 ? ` +${targets.length - 2}` : "";
+					return `${verb} ${rendered}${more}`;
+				}).join(" · ");
+			}
 			/* The folded block above an answer: how many steps, of which kinds, and whether it is still working. */
 			function renderTools(entry, wrap) {
 				let block = wrap.querySelector(".tools");
@@ -1060,9 +1079,7 @@
 					block.appendChild(steps);
 					wrap.insertBefore(block, wrap.firstChild.nextSibling);
 				}
-				const counts = {};
-				entry.steps.forEach(step => { counts[step.name] = (counts[step.name] || 0) + 1; });
-				const kinds = Object.entries(counts).map(([name, count]) => `${count} ${(TOOL_LABELS[name] || name).toLowerCase()}`).join(" · ");
+				const kinds = describeSteps(entry.steps);
 				const running = entry.steps.some(step => step.status !== "done");
 				const head = block.querySelector(".head");
 				head.innerHTML = "";
@@ -1070,8 +1087,8 @@
 				chevron.className = "chevron";
 				chevron.textContent = "▶";
 				const who = document.createElement("span");
-				who.className = "who";
-				who.textContent = `${entry.steps.length} step${entry.steps.length === 1 ? "" : "s"} · ${kinds}`;
+				who.className = "what";
+				who.textContent = `${entry.steps.length} step${entry.steps.length === 1 ? "" : "s"} — ${kinds}`;
 				const state = document.createElement("span");
 				state.className = "state";
 				state.textContent = running ? "working…" : "done";
@@ -1092,6 +1109,7 @@
 					const target = document.createElement("span");
 					target.className = "target";
 					target.textContent = step.target || "";
+					target.title = step.target || "";
 					line.append(ico, act, target);
 					row.appendChild(line);
 					if (step.status === "done" && step.result) {
