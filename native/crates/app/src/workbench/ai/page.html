@@ -265,6 +265,10 @@
 			<span class="hint">Any OpenAI-compatible server. Base URL e.g. <code>http://localhost:1234/v1</code>.</span>
 			<h2>Context</h2>
 			<label>Context window (tokens)<input type="number" id="context-window" min="1000" step="1000" placeholder="200000" /></label>
+			<h2>Permissions</h2>
+			<label class="check"><input type="checkbox" id="perm-read" /> Read project files</label>
+			<label class="check"><input type="checkbox" id="perm-write" /> Write project files</label>
+			<label class="check"><input type="checkbox" id="perm-execute" /> Run commands</label>
 			<h2>Behaviour</h2>
 			<textarea id="system" rows="2" placeholder="System prompt…"></textarea>
 		</section>
@@ -485,6 +489,10 @@
 				$("model-label").textContent = pair.model ? (provider ? `${pair.model} · ${provider}` : pair.model) : "no model";
 				$("model-badge").textContent = pair.model || "no model";
 				$("context-window").value = config.contextWindow || 200000;
+				const permissions = config.permissions || { read: true, write: true, execute: false };
+				$("perm-read").checked = permissions.read !== false;
+				$("perm-write").checked = permissions.write !== false;
+				$("perm-execute").checked = permissions.execute === true;
 				usage.window = config.contextWindow || 200000;
 				drawMeter();
 				$("status").textContent = config.providers.length
@@ -621,6 +629,11 @@
 				config.systemPrompt = $("system").value;
 				const window = Number($("context-window").value);
 				if (window > 0) config.contextWindow = window;
+				config.permissions = {
+					read: $("perm-read").checked,
+					write: $("perm-write").checked,
+					execute: $("perm-execute").checked
+				};
 			}
 
 			/* Skills offered by `/` over the composer: the hint list, its filter and its keyboard navigation. */
@@ -1209,6 +1222,19 @@
 						} else if (ratio >= 0.7) {
 							$("status").textContent = "context above 70%";
 						}
+						break;
+					}
+					case "tool": {
+						// What the assistant is doing in the project, in the conversation, so a long tool round is visible.
+						if (!current) break;
+						current.body.classList.remove("typing");
+						const name = message.name || "tool";
+						const args = message.arguments || "";
+						const status = message.status === "done" ? "✓" : "…";
+						current.entry.text += `${current.entry.text ? "\n" : ""}\`${status} ${name}\` ${args.length > 80 ? args.slice(0, 80) + "…" : args}`;
+						renderBody(current.body, current.entry);
+						scrollToEnd();
+						$("status").textContent = `${name} ${message.status === "done" ? "done" : "running"}`;
 						break;
 					}
 					case "compaction": {

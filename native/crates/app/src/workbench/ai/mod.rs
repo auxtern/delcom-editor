@@ -17,6 +17,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::webview_panels::WebviewPanel;
+pub mod agent;
+
 use super::view_containers::{ContainerIcon, ViewContainer};
 use super::tree_view::ContributedView;
 use crate::commands::Outcome;
@@ -79,6 +81,8 @@ pub struct Config {
     pub system_prompt: String,
     /// The model's context window in tokens, which the context meter measures against.
     pub context_window: u32,
+    /// What the assistant may do in the project: read its files, write them, run commands.
+    pub permissions: agent::Permissions,
 }
 
 impl Config {
@@ -439,7 +443,16 @@ impl super::Workbench {
             _ => "Mode: AGENT. Implement the request: give the concrete changes as complete, applicable code with the \
                   file each belongs to, then the command that proves the change works.",
         };
-        let mut messages = vec![json!({ "role": "system", "content": format!("{system}\n\n{instruction}") })];
+        // The project itself, so the first answer knows the repository and not only the open file: the shape of the
+        // tree and the manifests that say what it is.
+        let root = self.workspace().and_then(|workspace| workspace.folders.first()).and_then(|folder| folder.local_path()).map(|path| path.to_path_buf());
+        let overview = root.as_deref().map(agent::project_overview).unwrap_or_default();
+        let permissions = config.permissions;
+        let permission_note = permissions.describe();
+        let mut messages = vec![json!({ "role": "system", "content": format!("{system}\n\n{instruction}\n\nYou are working inside a code project. Permissions:\n{permission_note}\nUse the tools to read the project instead of guessing, and cite paths.") })];
+        if !overview.is_empty() {
+            messages.push(json!({ "role": "system", "content": overview }));
+        }
         if include_context {
             let context = self.ai_context();
             let text = context["text"].as_str().unwrap_or_default();
@@ -454,16 +467,14 @@ impl super::Workbench {
             }
         }
         messages.push(json!({ "role": "user", "content": prompt }));
-        // `stream_options.include_usage` makes the provider report the request's real token counts, which the context
-        // meter shows instead of an estimate.
-        let body = json!({ "model": model, "messages": messages, "stream": true, "stream_options": { "include_usage": true } }).to_string();
         let url = format!("{}/chat/completions", provider.api_base.trim_end_matches('/'));
         let sender = self.ai_channel(cx);
         if let Some(mut previous) = CHILD.lock().unwrap().take() {
             let _ = previous.kill();
         }
         std::thread::spawn(move || {
-            if let Err(error) = stream_completion(&url, &provider.api_key, &body, &sender) {
+            let root = root.clone();
+            if let Err(error) = run_agent(&url, &provider.api_key, model, messages, root.as_deref(), permissions, &sender) {
                 let _ = sender.send(json!({ "type": "error", "text": format!("{error:#}") }));
             }
             let _ = sender.send(json!({ "type": "done" }));
@@ -536,8 +547,58 @@ fn auth_headers(api_key: &str) -> Vec<String> {
     }
 }
 
-/// POSTs the chat request and reads the SSE stream, sending each delta to `sender`.
-fn stream_completion(url: &str, api_key: &str, body: &str, sender: &Sender<Value>) -> anyhow::Result<()> {
+/// The agent loop: ask, run the tools the model calls, hand the results back, ask again, until it answers without
+/// calling one. Each answer's text streams to the page as it arrives, and every tool call is reported there too.
+fn run_agent(url: &str, api_key: &str, model: String, mut messages: Vec<Value>, root: Option<&std::path::Path>, permissions: agent::Permissions, sender: &Sender<Value>) -> anyhow::Result<()> {
+    let tools = agent::tools_schema(permissions);
+    let with_tools = permissions.any() && tools.as_array().is_some_and(|tools| !tools.is_empty());
+    for _round in 0..8 {
+        let mut body = json!({
+            "model": model,
+            "messages": messages,
+            "stream": true,
+            "stream_options": { "include_usage": true },
+        });
+        if with_tools {
+            body["tools"] = tools.clone();
+        }
+        let mut calls: Vec<Value> = Vec::new();
+        let mut content = String::new();
+        stream_completion(url, api_key, &body.to_string(), sender, &mut calls, &mut content)?;
+        if calls.is_empty() {
+            return Ok(());
+        }
+        // The assistant's turn, with the calls it made, then one tool message per call.
+        let calls_json: Vec<Value> = calls
+            .iter()
+            .map(|call| json!({ "id": call["id"], "type": "function", "function": { "name": call["name"], "arguments": call["arguments"] } }))
+            .collect();
+        messages.push(json!({ "role": "assistant", "content": content, "tool_calls": calls_json }));
+        for call in &calls {
+            let name = call["name"].as_str().unwrap_or_default();
+            let arguments = call["arguments"].as_str().unwrap_or("{}");
+            let _ = sender.send(json!({ "type": "tool", "name": name, "arguments": arguments, "status": "running" }));
+            let result = match root {
+                Some(root) => agent::execute(name, arguments, root, permissions),
+                None => "refused: no project folder is open".to_owned(),
+            };
+            let _ = sender.send(json!({ "type": "tool", "name": name, "arguments": arguments, "status": "done", "result": truncate_result(&result) }));
+            messages.push(json!({ "role": "tool", "tool_call_id": call["id"], "content": result }));
+        }
+    }
+    let _ = sender.send(json!({ "type": "delta", "text": "\n\n_stopped after 8 tool rounds._" }));
+    Ok(())
+}
+
+fn truncate_result(text: &str) -> String {
+    match text.chars().count() > 600 {
+        true => text.chars().take(600).collect::<String>() + "…",
+        false => text.to_owned(),
+    }
+}
+
+/// POSTs the chat request and reads the SSE stream, sending each delta to `sender` and collecting tool calls.
+fn stream_completion(url: &str, api_key: &str, body: &str, sender: &Sender<Value>, calls: &mut Vec<Value>, content: &mut String) -> anyhow::Result<()> {
     let mut command = Command::new(crate::update::CURL);
     command.args(["-sS", "-N", "--max-time", &REQUEST_TIMEOUT_SECS.to_string(), "-X", "POST", url]);
     command.args(["-H", "Content-Type: application/json", "-H", "Accept: text/event-stream"]);
@@ -577,13 +638,32 @@ fn stream_completion(url: &str, api_key: &str, body: &str, sender: &Sender<Value
             let _ = sender.send(json!({ "type": "usage", "prompt": usage["prompt_tokens"], "completion": usage["completion_tokens"], "total": usage["total_tokens"] }));
         }
         let delta = choice["delta"]["content"].as_str().or_else(|| choice["text"].as_str()).unwrap_or_default();
+        // The calls arrive in fragments: an index, a name once, and arguments split over several chunks.
+        for fragment in choice["delta"]["tool_calls"].as_array().into_iter().flatten() {
+            let index = fragment["index"].as_u64().unwrap_or(0) as usize;
+            while calls.len() <= index {
+                calls.push(json!({ "id": "", "name": "", "arguments": "" }));
+            }
+            let call = &mut calls[index];
+            if let Some(id) = fragment["id"].as_str().filter(|id| !id.is_empty()) {
+                call["id"] = json!(id);
+            }
+            if let Some(name) = fragment["function"]["name"].as_str().filter(|name| !name.is_empty()) {
+                call["name"] = json!(name);
+            }
+            if let Some(part) = fragment["function"]["arguments"].as_str() {
+                let joined = format!("{}{}", call["arguments"].as_str().unwrap_or_default(), part);
+                call["arguments"] = json!(joined);
+            }
+        }
         if delta.is_empty() {
             continue;
         }
         started = true;
+        content.push_str(delta);
         let _ = sender.send(json!({ "type": "delta", "text": delta }));
     }
-    if !started {
+    if !started && calls.is_empty() {
         let _ = sender.send(json!({ "type": "error", "text": "The provider sent no text: check the base URL, the API key and the model." }));
     }
     Ok(())
